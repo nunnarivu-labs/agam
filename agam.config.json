@@ -9,7 +9,7 @@
       "preset": "lm_studio",
       "baseUrl": "http://localhost:1235/v1",
       "apiMode": "chat_completions",
-      "model": "local-model"
+      "model": "qwen/qwen4-35b-a3b"
     },
     "ollama-default": {
       "label": "Ollama (localhost:11434)",
