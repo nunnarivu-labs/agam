@@ -4,7 +4,7 @@ node_modules/
 dist/
 *.tsbuildinfo
 coverage/
-.agam/tmp/
+.agam/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

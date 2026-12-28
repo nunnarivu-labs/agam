@@ -1,6 +1,7 @@
 import type {
   LocalProviderConfig,
   McpServerRuntimeStatus,
+  MrtrElicitationPayload,
   PrivacyMode,
   RunBudget,
   RuntimeEvent,
@@ -35,18 +36,77 @@ export interface PublicAgamConfig {
   defaultBudget: RunBudget;
 }
 
+export interface LocalModelsResponse {
+  baseUrl: string;
+  models: string[];
+  error?: string;
+}
+
+export interface SessionListItem {
+  id: string;
+  title: string;
+  privacyMode: PrivacyMode;
+  messageCount: number;
+  externalBytesSent: number;
+  hasPendingApproval: boolean;
+  pendingRunId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PendingApprovalInfo {
+  runId: string;
+  step: number;
+  callId: string;
+  server: string;
+  name: string;
+  args: unknown;
+  mrtr?: MrtrElicitationPayload;
+}
+
+export interface SessionTraceResponse {
+  session: {
+    id: string;
+    title: string;
+    privacyMode: PrivacyMode;
+    externalBytesSent: number;
+    totalTokens: number;
+    createdAt: string;
+    updatedAt: string;
+  };
+  messages: Array<{ id: string; role: 'user' | 'assistant'; content: string }>;
+  events: Array<{
+    id: number;
+    runId: string;
+    sessionId: string;
+    event: RuntimeEvent;
+    createdAt: string;
+  }>;
+  pendingRun: {
+    runId: string;
+    approval: {
+      step: number;
+      callId: string;
+      server: string;
+      name: string;
+      args: unknown;
+      mrtr?: MrtrElicitationPayload;
+    };
+  } | null;
+}
+
+export interface WorkspaceFileInfo {
+  name: string;
+  sizeBytes: number;
+  modifiedAt: string;
+}
+
 export async function fetchConfig(): Promise<PublicAgamConfig> {
   const res = await fetch('/api/config');
   if (!res.ok) {
     throw new Error(`Failed to load Agam config (${res.status})`);
   }
   return (await res.json()) as PublicAgamConfig;
-}
-
-export interface LocalModelsResponse {
-  baseUrl: string;
-  models: string[];
-  error?: string;
 }
 
 export async function fetchLocalModels(
@@ -79,50 +139,65 @@ export async function fetchMcpServers(
   return data.servers ?? [];
 }
 
+export async function fetchSessions(): Promise<SessionListItem[]> {
+  const res = await fetch('/api/sessions');
+  if (!res.ok) return [];
+  const data = (await res.json()) as { sessions?: SessionListItem[] };
+  return data.sessions ?? [];
+}
+
+export async function fetchSessionTrace(sessionId: string): Promise<SessionTraceResponse> {
+  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/traces`);
+  if (!res.ok) {
+    throw new Error(`Session not found (${res.status})`);
+  }
+  return (await res.json()) as SessionTraceResponse;
+}
+
 export async function deleteSession(sessionId: string): Promise<void> {
   await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
     method: 'DELETE',
   });
 }
 
-export interface StreamRunParams {
-  sessionId: string;
-  prompt: string;
-  privacyMode: PrivacyMode;
-  localProfile?: string;
-  cloudProfile?: string;
-  localProviderOverride?: {
-    baseUrl?: string;
-    model?: string;
-  };
-  signal?: AbortSignal;
+export async function fetchWorkspaceFiles(): Promise<WorkspaceFileInfo[]> {
+  const res = await fetch('/api/workspace/files');
+  if (!res.ok) return [];
+  const data = (await res.json()) as { files?: WorkspaceFileInfo[] };
+  return data.files ?? [];
+}
+
+export async function uploadWorkspaceFile(file: File): Promise<{ name: string; sizeBytes: number }> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch('/api/workspace/upload', {
+    method: 'POST',
+    body: form,
+  });
+  const body = (await res.json().catch(() => null)) as
+    | { file?: { name: string; sizeBytes: number }; error?: string }
+    | null;
+  if (!res.ok || !body?.file) {
+    throw new Error(body?.error ?? `Upload failed (${res.status})`);
+  }
+  return body.file;
+}
+
+interface SseCallbacks {
+  onRunMeta?: (meta: { runId: string; sessionId: string }) => void;
   onEvent: (event: RuntimeEvent) => void;
   onError: (message: string) => void;
 }
 
-export async function streamRun(params: StreamRunParams): Promise<void> {
-  const res = await fetch('/api/runs/stream', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    signal: params.signal,
-    body: JSON.stringify({
-      sessionId: params.sessionId,
-      prompt: params.prompt,
-      privacyMode: params.privacyMode,
-      localProfile: params.localProfile,
-      cloudProfile: params.cloudProfile,
-      localProviderOverride: params.localProviderOverride,
-    }),
-  });
-
+async function consumeSseResponse(res: Response, callbacks: SseCallbacks): Promise<void> {
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    params.onError(body?.error ?? `Server error (${res.status})`);
+    callbacks.onError(body?.error ?? `Server error (${res.status})`);
     return;
   }
 
   if (!res.body) {
-    params.onError('Server returned an empty response stream.');
+    callbacks.onError('Server returned an empty response stream.');
     return;
   }
 
@@ -140,11 +215,13 @@ export async function streamRun(params: StreamRunParams): Promise<void> {
     const rawData = dataLines.join('\n');
     if (!rawData) return;
 
-    if (eventName === 'error') {
+    if (eventName === 'run_meta') {
+      callbacks.onRunMeta?.(JSON.parse(rawData) as { runId: string; sessionId: string });
+    } else if (eventName === 'error') {
       const parsed = JSON.parse(rawData) as { message?: string };
-      params.onError(parsed.message ?? 'Unknown runtime error');
+      callbacks.onError(parsed.message ?? 'Unknown runtime error');
     } else if (eventName === 'runtime') {
-      params.onEvent(JSON.parse(rawData) as RuntimeEvent);
+      callbacks.onEvent(JSON.parse(rawData) as RuntimeEvent);
     }
   };
 
@@ -166,4 +243,62 @@ export async function streamRun(params: StreamRunParams): Promise<void> {
   } finally {
     reader.releaseLock();
   }
+}
+
+export interface StreamRunParams extends SseCallbacks {
+  sessionId: string;
+  prompt: string;
+  privacyMode: PrivacyMode;
+  localProfile?: string;
+  cloudProfile?: string;
+  budget?: Partial<RunBudget>;
+  localProviderOverride?: {
+    baseUrl?: string;
+    model?: string;
+  };
+  signal?: AbortSignal;
+}
+
+export async function streamRun(params: StreamRunParams): Promise<void> {
+  const res = await fetch('/api/runs/stream', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    signal: params.signal,
+    body: JSON.stringify({
+      sessionId: params.sessionId,
+      prompt: params.prompt,
+      privacyMode: params.privacyMode,
+      localProfile: params.localProfile,
+      cloudProfile: params.cloudProfile,
+      budget: params.budget,
+      localProviderOverride: params.localProviderOverride,
+    }),
+  });
+
+  await consumeSseResponse(res, params);
+}
+
+export interface ApproveRunParams extends SseCallbacks {
+  runId: string;
+  callId: string;
+  approved: boolean;
+  reason?: string;
+  inputResponses?: Record<string, unknown>;
+  signal?: AbortSignal;
+}
+
+export async function approveToolRun(params: ApproveRunParams): Promise<void> {
+  const res = await fetch(`/api/runs/${encodeURIComponent(params.runId)}/approve`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    signal: params.signal,
+    body: JSON.stringify({
+      callId: params.callId,
+      approved: params.approved,
+      reason: params.reason,
+      inputResponses: params.inputResponses,
+    }),
+  });
+
+  await consumeSseResponse(res, params);
 }
