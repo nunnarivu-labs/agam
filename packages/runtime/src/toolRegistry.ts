@@ -1,30 +1,19 @@
-import type { MrtrElicitationPayload, ToolDescriptor } from '@agam/shared';
+import type {
+  RegisteredTool,
+  ToolArgValidationResult,
+  ToolDescriptor,
+  ToolExecutionContext,
+  ToolExecutionResult,
+  ToolExecutor,
+} from '@agam/shared';
 
-export type ToolExecutionResult =
-  | { status: 'ok'; output: unknown }
-  | { status: 'error'; error: string }
-  | { status: 'input_required'; mrtr: MrtrElicitationPayload };
-
-export interface ToolExecutionContext {
-  signal?: AbortSignal;
-  inputResponses?: Record<string, unknown>;
-  requestState?: string;
-}
-
-export type ToolArgValidationResult =
-  | { ok: true; data: unknown }
-  | { ok: false; error: string };
-
-export interface RegisteredTool {
-  descriptor: ToolDescriptor;
-  validateArgs?: (rawArgs: unknown) => ToolArgValidationResult;
-  execute: (args: unknown, ctx: ToolExecutionContext) => Promise<ToolExecutionResult>;
-}
-
-export interface ToolExecutor {
-  listTools(): ToolDescriptor[];
-  getTool(qualifiedName: string): RegisteredTool | undefined;
-}
+export type {
+  RegisteredTool,
+  ToolArgValidationResult,
+  ToolExecutionContext,
+  ToolExecutionResult,
+  ToolExecutor,
+};
 
 /**
  * Minimal structural type compatible with any Zod v4 schema (`schema.safeParse`).

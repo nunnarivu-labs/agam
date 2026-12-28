@@ -1,5 +1,6 @@
 import type {
   LocalProviderConfig,
+  McpServerRuntimeStatus,
   PrivacyMode,
   RunBudget,
   RuntimeEvent,
@@ -67,6 +68,15 @@ export async function fetchLocalModels(
     };
   }
   return body ?? { baseUrl: baseUrl ?? '', models: [] };
+}
+
+export async function fetchMcpServers(
+  privacyMode: PrivacyMode,
+): Promise<McpServerRuntimeStatus[]> {
+  const res = await fetch(`/api/mcp/servers?privacyMode=${encodeURIComponent(privacyMode)}`);
+  if (!res.ok) return [];
+  const data = (await res.json()) as { servers?: McpServerRuntimeStatus[] };
+  return data.servers ?? [];
 }
 
 export async function deleteSession(sessionId: string): Promise<void> {
