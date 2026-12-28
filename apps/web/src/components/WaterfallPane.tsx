@@ -15,7 +15,12 @@ interface WaterfallPaneProps {
   isStreaming: boolean;
 }
 
-function summarizeEvent(event: RuntimeEvent): { badge: string; badgeClass: string; detail: string } {
+function summarizeEvent(event: RuntimeEvent): {
+  badge: string;
+  badgeClass: string;
+  detail: string;
+  durationBarPct?: number;
+} {
   switch (event.type) {
     case 'step_start':
       return {
@@ -40,21 +45,27 @@ function summarizeEvent(event: RuntimeEvent): { badge: string; badgeClass: strin
           ? 'bg-[var(--badge-emerald-bg)] text-[var(--badge-emerald-text)] border-[var(--badge-emerald-border)]'
           : 'bg-[var(--badge-rose-bg)] text-[var(--badge-rose-text)] border-[var(--badge-rose-border)]',
         detail: `${event.callId} • ${event.durationMs}ms`,
+        durationBarPct: Math.min(100, Math.max(4, Math.round((event.durationMs / 1000) * 100))),
       };
     case 'approval_required':
       return {
-        badge: 'HITL PAUSE',
+        badge: event.mrtr ? 'MRTR PAUSE' : 'HITL PAUSE',
         badgeClass:
           'bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)] border-[var(--badge-amber-border)]',
         detail: `${event.server}__${event.name}`,
       };
-    case 'compaction':
+    case 'compaction': {
+      const savedPct =
+        event.tokensBefore > 0
+          ? Math.round(((event.tokensBefore - event.tokensAfter) / event.tokensBefore) * 100)
+          : 0;
       return {
         badge: 'COMPACT',
         badgeClass:
           'bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)] border-[var(--badge-cyan-border)]',
-        detail: `${event.tokensBefore} → ${event.tokensAfter} tokens`,
+        detail: `${event.tokensBefore} → ${event.tokensAfter} tok (-${savedPct}%)`,
       };
+    }
     case 'run_end':
       return {
         badge: 'RUN END',
@@ -84,7 +95,7 @@ export function WaterfallPane({
   const virtualizer = useVirtualizer({
     count: entries.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 44,
+    estimateSize: () => 48,
     overscan: 8,
   });
 
@@ -93,7 +104,7 @@ export function WaterfallPane({
   return (
     <aside
       aria-label="Live Execution Waterfall"
-      className="flex min-h-0 w-full flex-col bg-[var(--bg-page)] md:w-[46%]"
+      className="flex min-h-0 w-full flex-col bg-[var(--bg-page)] md:w-[44%]"
     >
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -150,23 +161,33 @@ export function WaterfallPane({
                   <button
                     type="button"
                     onClick={() => setSelectedId(entry.id)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                    className={`flex w-full flex-col gap-1 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors ${
                       isSelected
                         ? 'border-[var(--focus-ring)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
                     }`}
                   >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span
-                        className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${summary.badgeClass}`}
-                      >
-                        {summary.badge}
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${summary.badgeClass}`}
+                        >
+                          {summary.badge}
+                        </span>
+                        <span className="truncate font-mono text-[11px]">{summary.detail}</span>
+                      </div>
+                      <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                        {entry.timestamp}
                       </span>
-                      <span className="truncate font-mono text-[11px]">{summary.detail}</span>
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
-                      {entry.timestamp}
-                    </span>
+                    {summary.durationBarPct !== undefined && (
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                        <div
+                          className="h-full rounded-full bg-emerald-500/70"
+                          style={{ width: `${summary.durationBarPct}%` }}
+                        />
+                      </div>
+                    )}
                   </button>
                 </div>
               );

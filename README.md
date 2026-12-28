@@ -99,5 +99,5 @@ Agam is being built incrementally in 10 verifiable milestones:
 - [x] **Step 6:** Built-in `localDocsServer` MCP v2 server (PDF/Markdown read tools + mutating `write_markdown_summary`)
 - [x] **Step 7:** Multi-transport `McpHostManager` (`stdio`, `Streamable HTTP`, deterministic tool sorting, MRTR `InputRequiredResult`) + UI MCP status pills
 - [x] **Step 8:** Cache-aware `ContextManager` (static prefix, `> 8 KB` disk spillover, threshold compaction)
-- [ ] **Step 9:** SQLite persistence, durable HITL pause/resume (`POST /api/runs/:id/approve`), local PDF/MD upload & TanStack Router Trace Replay
+- [x] **Step 9:** SQLite persistence, durable HITL pause/resume (`POST /api/runs/:id/approve`), local PDF/MD upload & TanStack Router Trace Replay
 - [ ] **Step 10:** 25–30 case automated evaluation suite (`scripts/eval.ts`), failure-mode documentation & benchmark scorecard

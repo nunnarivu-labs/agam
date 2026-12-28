@@ -161,8 +161,11 @@ export function createLocalDocsServer(options: LocalDocsServerOptions = {}): Mcp
       try {
         const root = canonicalRoot(workspaceDir);
         const startDir = subdir
-          ? resolveSafeWorkspacePath(root, subdir)
+          ? resolveSafeWorkspacePath(root, subdir, { allowNonExistent: true })
           : root;
+        if (!existsSync(startDir)) {
+          return jsonTextResult({ count: 0, files: [] });
+        }
         const normalizedExt = extension
           ? (extension.startsWith('.') ? extension : `.${extension}`).toLowerCase()
           : undefined;
@@ -259,13 +262,23 @@ export function createLocalDocsServer(options: LocalDocsServerOptions = {}): Mcp
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
       inputSchema: z.object({
         query: z.string().min(1).describe('Case-insensitive keyword or phrase to search for'),
+        subdir: z
+          .string()
+          .optional()
+          .describe('Optional relative subdirectory inside the workspace to restrict search'),
         maxMatches: z.int().positive().max(100).default(30).describe('Maximum matching lines to return'),
       }),
     },
-    async ({ query, maxMatches }) => {
+    async ({ query, subdir, maxMatches }) => {
       try {
         const root = canonicalRoot(workspaceDir);
-        const files = await walkFiles(root, root);
+        const startDir = subdir
+          ? resolveSafeWorkspacePath(root, subdir, { allowNonExistent: true })
+          : root;
+        if (!existsSync(startDir)) {
+          return jsonTextResult({ query, matchCount: 0, matches: [] });
+        }
+        const files = await walkFiles(root, startDir);
         const needle = query.toLowerCase();
         const matches: Array<{ path: string; line: number; snippet: string }> = [];
 

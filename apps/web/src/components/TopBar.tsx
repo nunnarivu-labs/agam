@@ -37,12 +37,18 @@ interface TopBarProps {
   cloudProfile: string;
   customBaseUrl: string;
   customModel: string;
+  maxSteps: number;
+  maxCostUsd: number;
+  showSessions: boolean;
   isStreaming: boolean;
+  onToggleSessions: () => void;
   onPrivacyModeChange: (mode: PrivacyMode) => void;
   onLocalProfileChange: (id: string) => void;
   onCloudProfileChange: (id: string) => void;
   onCustomBaseUrlChange: (url: string) => void;
   onCustomModelChange: (model: string) => void;
+  onMaxStepsChange: (steps: number) => void;
+  onMaxCostUsdChange: (cost: number) => void;
   onNewSession: () => void;
 }
 
@@ -62,6 +68,8 @@ export function TopBar(props: TopBarProps) {
   const urlOverrideId = useId();
   const discoveredModelId = useId();
   const modelOverrideId = useId();
+  const maxStepsId = useId();
+  const maxCostId = useId();
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -122,17 +130,24 @@ export function TopBar(props: TopBarProps) {
   return (
     <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-header)] px-4 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            aria-expanded={props.showSessions}
+            onClick={props.onToggleSessions}
+            className="min-h-7 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-1 text-xs text-[var(--text-primary)] hover:opacity-85"
+          >
+            Sessions
+          </button>
+
           <h1 className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
             Agam
           </h1>
+
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${badgeVars}`}
           >
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 rounded-full bg-current"
-            />
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
             {badgeText}
           </span>
 
@@ -159,7 +174,7 @@ export function TopBar(props: TopBarProps) {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <div className="flex items-center gap-1.5">
             <label htmlFor={privacyId} className="text-[var(--text-secondary)]">
               Privacy
@@ -243,7 +258,7 @@ export function TopBar(props: TopBarProps) {
             onClick={() => setShowOverride((prev) => !prev)}
             className="min-h-7 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[var(--text-primary)] hover:opacity-85"
           >
-            {showOverride ? 'Hide Endpoint' : 'Endpoint'}
+            {showOverride ? 'Hide Settings' : 'Settings'}
           </button>
 
           <button
@@ -269,26 +284,26 @@ export function TopBar(props: TopBarProps) {
               value={props.customBaseUrl}
               onChange={(e) => props.onCustomBaseUrlChange(e.target.value)}
               placeholder={activeLocal?.baseUrl ?? 'http://localhost:1235/v1'}
-              className="min-h-7 w-60 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="min-h-7 w-56 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </div>
 
           <div className="flex items-center gap-1.5">
             <label htmlFor={discoveredModelId} className="text-[var(--text-secondary)]">
-              Discovered Local Models
+              Local Models
             </label>
             <select
               id={discoveredModelId}
               value={props.customModel}
               onChange={(e) => props.onCustomModelChange(e.target.value)}
               disabled={localModelsQuery.isFetching || (localModelsQuery.data?.models.length ?? 0) === 0}
-              className="min-h-7 max-w-64 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)] disabled:opacity-50"
+              className="min-h-7 max-w-56 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)] disabled:opacity-50"
             >
               <option value="">
                 {localModelsQuery.isFetching
                   ? 'Scanning /v1/models…'
                   : (localModelsQuery.data?.models.length ?? 0) > 0
-                    ? `Use profile default (${activeLocal?.model ?? ''})`
+                    ? `Profile default (${activeLocal?.model ?? ''})`
                     : 'No models found'}
               </option>
               {(localModelsQuery.data?.models ?? []).map((modelId) => (
@@ -317,7 +332,37 @@ export function TopBar(props: TopBarProps) {
               value={props.customModel}
               onChange={(e) => props.onCustomModelChange(e.target.value)}
               placeholder={activeLocal?.model ?? 'qwen/qwen4-35b-a3b'}
-              className="min-h-7 w-52 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="min-h-7 w-48 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <label htmlFor={maxStepsId} className="text-[var(--text-secondary)]">
+              Max Steps
+            </label>
+            <input
+              id={maxStepsId}
+              type="number"
+              min={1}
+              max={50}
+              value={props.maxSteps}
+              onChange={(e) => props.onMaxStepsChange(Math.max(1, Number(e.target.value) || 1))}
+              className="min-h-7 w-16 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)]"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <label htmlFor={maxCostId} className="text-[var(--text-secondary)]">
+              Max Cost ($)
+            </label>
+            <input
+              id={maxCostId}
+              type="number"
+              min={0}
+              step={0.1}
+              value={props.maxCostUsd}
+              onChange={(e) => props.onMaxCostUsdChange(Math.max(0, Number(e.target.value) || 0))}
+              className="min-h-7 w-20 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)]"
             />
           </div>
 
