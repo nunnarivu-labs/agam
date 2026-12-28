@@ -79,6 +79,40 @@ describe('@agam/server', () => {
     expect(cfg.cloudProfiles['openai-mini'].hasApiKey).toBe(true);
   });
 
+  it('discovers local models from /v1/models and blocks non-loopback discovery URLs', async () => {
+    const mockFetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          data: [
+            { id: 'qwen/qwen4-35b-a3b' },
+            { id: 'meta-llama-3.1-8b-instruct' },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+
+    const app = createApp({ config: TEST_CONFIG, baseFetch: mockFetch, env: {} });
+
+    const okRes = await app.request('/api/models/local?profile=lm-studio-default');
+    expect(okRes.status).toBe(200);
+    expect(await okRes.json()).toEqual({
+      baseUrl: 'http://localhost:1235/v1',
+      models: ['meta-llama-3.1-8b-instruct', 'qwen/qwen4-35b-a3b'],
+    });
+    expect(mockFetch).toHaveBeenCalledWith(
+      'http://localhost:1235/v1/models',
+      expect.objectContaining({ method: 'GET' }),
+    );
+
+    // Non-loopback URL must be blocked by ZeroLeakGuard
+    const blockedRes = await app.request(
+      '/api/models/local?baseUrl=https://api.openai.com/v1',
+    );
+    expect(blockedRes.status).toBe(403);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
   it('streams RuntimeEvents over SSE and enforces one-way zero_leak session locks', async () => {
     const mockFetch = vi.fn(async () =>
       new Response(

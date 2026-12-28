@@ -42,6 +42,33 @@ export async function fetchConfig(): Promise<PublicAgamConfig> {
   return (await res.json()) as PublicAgamConfig;
 }
 
+export interface LocalModelsResponse {
+  baseUrl: string;
+  models: string[];
+  error?: string;
+}
+
+export async function fetchLocalModels(
+  profile?: string,
+  baseUrl?: string,
+): Promise<LocalModelsResponse> {
+  const qs = new URLSearchParams();
+  if (profile) qs.set('profile', profile);
+  if (baseUrl?.trim()) qs.set('baseUrl', baseUrl.trim());
+  const res = await fetch(`/api/models/local?${qs.toString()}`);
+  const body = (await res.json().catch(() => null)) as
+    | (LocalModelsResponse & { error?: string })
+    | null;
+  if (!res.ok) {
+    return {
+      baseUrl: baseUrl ?? '',
+      models: [],
+      error: body?.error ?? `Model discovery failed (${res.status})`,
+    };
+  }
+  return body ?? { baseUrl: baseUrl ?? '', models: [] };
+}
+
 export async function deleteSession(sessionId: string): Promise<void> {
   await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
     method: 'DELETE',

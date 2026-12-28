@@ -7,6 +7,7 @@ import {
   InMemoryToolRegistry,
   ModelRouter,
   ZeroLeakGuard,
+  ZeroLeakViolationError,
   type AgentRunState,
   type ToolExecutor,
 } from '@agam/runtime';
@@ -116,6 +117,68 @@ export function createApp(options: CreateAppOptions = {}) {
     });
   });
 
+  /**
+   * Queries a local OpenAI-compatible server's `/models` endpoint (LM Studio / Ollama)
+   * strictly through ZeroLeakGuard so discovery never leaves loopback.
+   */
+  app.get('/api/models/local', async (c) => {
+    const profileId = c.req.query('profile') || config.defaultLocalProfile;
+    const customBaseUrl = c.req.query('baseUrl')?.trim();
+    const profile = config.localProfiles[profileId];
+
+    const rawBaseUrl = customBaseUrl || profile?.baseUrl;
+    if (!rawBaseUrl) {
+      return c.json({ error: `Unknown local profile "${profileId}".` }, 400);
+    }
+
+    const baseUrl = rawBaseUrl.replace(/\/+$/, '');
+    const modelsUrl = `${baseUrl}/models`;
+    const localGuard = new ZeroLeakGuard('zero_leak', options.baseFetch);
+
+    try {
+      const res = await localGuard.guardedFetch(modelsUrl, {
+        method: 'GET',
+        signal: AbortSignal.timeout(4000),
+      });
+
+      if (!res.ok) {
+        return c.json({
+          baseUrl,
+          models: [],
+          error: `Server responded with ${res.status} ${res.statusText}`,
+        });
+      }
+
+      const payload = (await res.json()) as {
+        data?: Array<{ id?: string }>;
+        models?: Array<{ name?: string; model?: string }>;
+      };
+
+      const ids = new Set<string>();
+      for (const item of payload.data ?? []) {
+        if (typeof item.id === 'string' && item.id.trim()) ids.add(item.id.trim());
+      }
+      for (const item of payload.models ?? []) {
+        const name = item.name ?? item.model;
+        if (typeof name === 'string' && name.trim()) ids.add(name.trim());
+      }
+
+      return c.json({
+        baseUrl,
+        models: [...ids].sort((a, b) => a.localeCompare(b)),
+      });
+    } catch (err) {
+      if (err instanceof ZeroLeakViolationError) {
+        return c.json({ error: err.message }, 403);
+      }
+      return c.json({
+        baseUrl,
+        models: [],
+        error: err instanceof Error ? err.message : 'Failed to reach local model server',
+      });
+    }
+  });
+
   app.delete('/api/sessions/:id', (c) => {
     const id = c.req.param('id');
     sessions.delete(id);
@@ -174,6 +237,7 @@ export function createApp(options: CreateAppOptions = {}) {
         signal: abortController.signal,
       });
 
+      const previousMessageCount = activeSession.state.messages.length;
       try {
         for await (const event of runner.run(req.prompt, activeSession.state)) {
           await stream.writeSSE({
@@ -182,6 +246,8 @@ export function createApp(options: CreateAppOptions = {}) {
           });
         }
       } catch (err) {
+        // Roll back partial turn messages so a failed LLM call never breaks role alternation
+        activeSession.state.messages.length = previousMessageCount;
         await stream.writeSSE({
           event: 'error',
           data: JSON.stringify({

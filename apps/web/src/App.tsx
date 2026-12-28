@@ -139,7 +139,7 @@ export function App() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center text-sm text-zinc-400">
+      <div className="flex h-screen items-center justify-center text-sm text-[var(--text-secondary)]">
         Loading Agam configuration…
       </div>
     );
@@ -147,7 +147,7 @@ export function App() {
 
   if (error || !config) {
     return (
-      <div className="flex h-screen items-center justify-center p-6 text-sm text-rose-300">
+      <div className="flex h-screen items-center justify-center p-6 text-sm text-[var(--badge-rose-text)]">
         Could not reach Agam server at <code className="mx-1 font-mono">/api/config</code>.
         Start the server with <code className="mx-1 font-mono">pnpm dev</code>.
       </div>
@@ -155,7 +155,7 @@ export function App() {
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+    <div className="flex h-screen flex-col overflow-hidden bg-[var(--bg-page)] text-[var(--text-primary)]">
       <TopBar
         config={config}
         privacyMode={privacyMode}

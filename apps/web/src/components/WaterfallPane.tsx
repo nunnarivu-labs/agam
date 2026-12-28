@@ -22,46 +22,51 @@ function summarizeEvent(event: RuntimeEvent): { badge: string; badgeClass: strin
         badge: `STEP ${event.step}`,
         badgeClass:
           event.route === 'local'
-            ? 'bg-emerald-950 text-emerald-300 border-emerald-500/30'
-            : 'bg-sky-950 text-sky-300 border-sky-500/30',
+            ? 'bg-[var(--badge-emerald-bg)] text-[var(--badge-emerald-text)] border-[var(--badge-emerald-border)]'
+            : 'bg-[var(--badge-sky-bg)] text-[var(--badge-sky-text)] border-[var(--badge-sky-border)]',
         detail: `${event.route} • ${event.model}`,
       };
     case 'tool_call':
       return {
         badge: 'TOOL CALL',
-        badgeClass: 'bg-violet-950 text-violet-300 border-violet-500/30',
+        badgeClass:
+          'bg-[var(--badge-violet-bg)] text-[var(--badge-violet-text)] border-[var(--badge-violet-border)]',
         detail: `${event.server}__${event.name}`,
       };
     case 'tool_result':
       return {
         badge: event.ok ? 'TOOL OK' : 'TOOL ERR',
         badgeClass: event.ok
-          ? 'bg-emerald-950 text-emerald-300 border-emerald-500/30'
-          : 'bg-rose-950 text-rose-300 border-rose-500/30',
+          ? 'bg-[var(--badge-emerald-bg)] text-[var(--badge-emerald-text)] border-[var(--badge-emerald-border)]'
+          : 'bg-[var(--badge-rose-bg)] text-[var(--badge-rose-text)] border-[var(--badge-rose-border)]',
         detail: `${event.callId} • ${event.durationMs}ms`,
       };
     case 'approval_required':
       return {
         badge: 'HITL PAUSE',
-        badgeClass: 'bg-amber-950 text-amber-300 border-amber-500/30',
+        badgeClass:
+          'bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)] border-[var(--badge-amber-border)]',
         detail: `${event.server}__${event.name}`,
       };
     case 'compaction':
       return {
         badge: 'COMPACT',
-        badgeClass: 'bg-cyan-950 text-cyan-300 border-cyan-500/30',
+        badgeClass:
+          'bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)] border-[var(--badge-cyan-border)]',
         detail: `${event.tokensBefore} → ${event.tokensAfter} tokens`,
       };
     case 'run_end':
       return {
         badge: 'RUN END',
-        badgeClass: 'bg-zinc-800 text-zinc-200 border-zinc-600/50',
+        badgeClass:
+          'bg-[var(--bg-subtle)] text-[var(--text-primary)] border-[var(--border-strong)]',
         detail: `${event.reason} • ${event.totalTokens} tok • ${event.externalBytesSent} B ext`,
       };
     case 'token_delta':
       return {
         badge: 'TOKEN',
-        badgeClass: 'bg-zinc-900 text-zinc-400 border-zinc-700',
+        badgeClass:
+          'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
         detail: event.text,
       };
   }
@@ -88,27 +93,33 @@ export function WaterfallPane({
   return (
     <aside
       aria-label="Live Execution Waterfall"
-      className="flex min-h-0 w-full flex-col bg-zinc-950 md:w-[46%]"
+      className="flex min-h-0 w-full flex-col bg-[var(--bg-page)] md:w-[46%]"
     >
-      <div className="flex items-center justify-between border-b border-zinc-800/80 px-4 py-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
           Live Execution Waterfall
         </h2>
-        <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-400">
+        <div className="flex items-center gap-3 font-mono text-[11px] text-[var(--text-secondary)]">
           <span>{entries.length} spans</span>
           <span>{totalTokens} tok</span>
-          <span className={externalBytesSent === 0 ? 'text-emerald-400' : 'text-amber-400'}>
+          <span
+            className={
+              externalBytesSent === 0
+                ? 'text-[var(--badge-emerald-text)]'
+                : 'text-[var(--badge-amber-text)]'
+            }
+          >
             {externalBytesSent} B ext
           </span>
           {isStreaming && (
-            <span className="text-emerald-400">● live</span>
+            <span className="text-[var(--badge-emerald-text)]">● live</span>
           )}
         </div>
       </div>
 
       <div ref={scrollRef} className="agam-scroll flex-1 overflow-y-auto px-3 py-2">
         {entries.length === 0 ? (
-          <div className="mt-6 text-center text-xs text-zinc-500">
+          <div className="mt-6 text-center text-xs text-[var(--text-muted)]">
             Execution spans will stream here in real time.
           </div>
         ) : (
@@ -141,8 +152,8 @@ export function WaterfallPane({
                     onClick={() => setSelectedId(entry.id)}
                     className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors ${
                       isSelected
-                        ? 'border-emerald-500/60 bg-zinc-900 text-zinc-100'
-                        : 'border-zinc-800/80 bg-zinc-900/40 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-900'
+                        ? 'border-[var(--focus-ring)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2">
@@ -153,7 +164,7 @@ export function WaterfallPane({
                       </span>
                       <span className="truncate font-mono text-[11px]">{summary.detail}</span>
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] text-zinc-500">
+                    <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
                       {entry.timestamp}
                     </span>
                   </button>
@@ -164,16 +175,18 @@ export function WaterfallPane({
         )}
       </div>
 
-      <div className="h-52 border-t border-zinc-800 bg-zinc-900/50 p-3">
+      <div className="h-52 border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3">
         <div className="mb-1.5 flex items-center justify-between text-xs">
-          <span className="font-semibold text-zinc-400">Raw JSON Payload Inspector</span>
+          <span className="font-semibold text-[var(--text-secondary)]">
+            Raw JSON Payload Inspector
+          </span>
           {selected && (
-            <span className="font-mono text-[11px] text-zinc-500">
+            <span className="font-mono text-[11px] text-[var(--text-muted)]">
               {selected.event.type}
             </span>
           )}
         </div>
-        <pre className="agam-scroll h-[calc(100%-1.5rem)] overflow-auto rounded border border-zinc-800 bg-zinc-950 p-2.5 font-mono text-[11px] leading-relaxed text-zinc-300">
+        <pre className="agam-scroll h-[calc(100%-1.5rem)] overflow-auto rounded border border-[var(--border-subtle)] bg-[var(--bg-code)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-primary)]">
           {selected
             ? JSON.stringify(selected.event, null, 2)
             : '// Click any span above to inspect its RuntimeEvent JSON payload'}
