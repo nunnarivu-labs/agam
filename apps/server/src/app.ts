@@ -4,6 +4,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import type { McpHostManager } from '@agam/mcp';
 import {
   AgentRunner,
+  ContextManager,
   createInitialRunState,
   InMemoryToolRegistry,
   ModelRouter,
@@ -242,6 +243,11 @@ export function createApp(options: CreateAppOptions = {}) {
     const activeSession = session;
     const budget = { ...config.defaultBudget, ...req.budget };
     const router = new ModelRouter({ config, guard: activeSession.guard, env });
+    const contextManager = new ContextManager({
+      config: config.context,
+      spilloverDir: resolve(findRepoRoot(), '.agam/tmp'),
+      router,
+    });
 
     return streamSSE(c, async (stream) => {
       const abortController = new AbortController();
@@ -258,6 +264,7 @@ export function createApp(options: CreateAppOptions = {}) {
         cloudProfile: req.cloudProfile,
         localProviderOverride: req.localProviderOverride,
         signal: abortController.signal,
+        ...contextManager.createRunnerHooks(),
       });
 
       const previousMessageCount = activeSession.state.messages.length;
