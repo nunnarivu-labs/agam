@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   approveToolRun,
   deleteSession,
+  deleteWorkspaceFile,
   fetchConfig,
   fetchSessions,
   fetchSessionTrace,
@@ -51,12 +52,12 @@ export function WorkbenchView({ routeSessionId }: WorkbenchViewProps) {
     queryFn: fetchSessions,
   });
 
-  const workspaceFilesQuery = useQuery({
-    queryKey: ['workspace-files'],
-    queryFn: fetchWorkspaceFiles,
-  });
-
   const [sessionId, setSessionId] = useState(() => routeSessionId ?? createId());
+
+  const workspaceFilesQuery = useQuery({
+    queryKey: ['workspace-files', sessionId],
+    queryFn: () => fetchWorkspaceFiles(sessionId),
+  });
   const [showSessions, setShowSessions] = useState(true);
   const [privacyMode, setPrivacyMode] = useState<PrivacyMode>('local');
   const [sessionLockedToLocal, setSessionLockedToLocal] = useState(false);
@@ -171,13 +172,23 @@ export function WorkbenchView({ routeSessionId }: WorkbenchViewProps) {
     setIsUploading(true);
     try {
       for (const file of Array.from(files)) {
-        await uploadWorkspaceFile(file);
+        await uploadWorkspaceFile(file, sessionId);
       }
-      await queryClient.invalidateQueries({ queryKey: ['workspace-files'] });
+      await queryClient.invalidateQueries({ queryKey: ['workspace-files', sessionId] });
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : String(err));
     } finally {
       setIsUploading(false);
+    }
+  };
+
+  const handleDeleteFile = async (name: string) => {
+    setErrorMessage(null);
+    try {
+      await deleteWorkspaceFile(name, sessionId);
+      await queryClient.invalidateQueries({ queryKey: ['workspace-files', sessionId] });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -265,7 +276,7 @@ export function WorkbenchView({ routeSessionId }: WorkbenchViewProps) {
       abortRef.current = null;
       setIsStreaming(false);
       void queryClient.invalidateQueries({ queryKey: ['agam-sessions'] });
-      void queryClient.invalidateQueries({ queryKey: ['workspace-files'] });
+      void queryClient.invalidateQueries({ queryKey: ['workspace-files', sessionId] });
     }
   };
 
@@ -314,7 +325,7 @@ export function WorkbenchView({ routeSessionId }: WorkbenchViewProps) {
       abortRef.current = null;
       setIsStreaming(false);
       void queryClient.invalidateQueries({ queryKey: ['agam-sessions'] });
-      void queryClient.invalidateQueries({ queryKey: ['workspace-files'] });
+      void queryClient.invalidateQueries({ queryKey: ['workspace-files', sessionId] });
     }
   };
 
@@ -381,6 +392,7 @@ export function WorkbenchView({ routeSessionId }: WorkbenchViewProps) {
           onSend={handleSend}
           onAbort={() => abortRef.current?.abort()}
           onUploadFiles={handleUploadFiles}
+          onDeleteFile={handleDeleteFile}
           onApprove={handleApprove}
         />
         <WaterfallPane

@@ -296,7 +296,7 @@ describe('@agam/server', () => {
     ]);
   });
 
-  it('uploads local markdown/PDF files safely into the workspace directory', async () => {
+  it('scopes uploaded files per session and supports deleting workspace files', async () => {
     const ws = join(tempDir, 'ws_upload');
     const app = createApp({
       config: TEST_CONFIG,
@@ -308,15 +308,33 @@ describe('@agam/server', () => {
     const form = new FormData();
     form.append('file', new File(['# Private Note\nLocal only'], 'private-note.md', { type: 'text/markdown' }));
 
-    const uploadRes = await app.request('/api/workspace/upload', {
+    const uploadRes = await app.request('/api/workspace/upload?sessionId=sess_a', {
       method: 'POST',
       body: form,
     });
     expect(uploadRes.status).toBe(201);
-    expect(readFileSync(join(ws, 'private-note.md'), 'utf-8')).toContain('Private Note');
+    expect(readFileSync(join(ws, 'sess_a', 'private-note.md'), 'utf-8')).toContain('Private Note');
 
-    const filesRes = await app.request('/api/workspace/files');
-    const filesData = (await filesRes.json()) as { files: Array<{ name: string }> };
-    expect(filesData.files.map((f) => f.name)).toContain('private-note.md');
+    // Session A sees the uploaded file; brand-new Session B starts empty
+    const filesA = (await (await app.request('/api/workspace/files?sessionId=sess_a')).json()) as {
+      files: Array<{ name: string }>;
+    };
+    expect(filesA.files.map((f) => f.name)).toEqual(['private-note.md']);
+
+    const filesB = (await (await app.request('/api/workspace/files?sessionId=sess_b')).json()) as {
+      files: Array<{ name: string }>;
+    };
+    expect(filesB.files).toEqual([]);
+
+    // Removing the file from Session A deletes it cleanly
+    const delRes = await app.request('/api/workspace/files/private-note.md?sessionId=sess_a', {
+      method: 'DELETE',
+    });
+    expect(delRes.status).toBe(200);
+
+    const filesAfter = (await (await app.request('/api/workspace/files?sessionId=sess_a')).json()) as {
+      files: Array<{ name: string }>;
+    };
+    expect(filesAfter.files).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { readdir, stat, writeFile } from 'node:fs/promises';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, resolve } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { McpHostManager } from '@agam/mcp';
@@ -89,6 +89,57 @@ function createDefaultDemoTools(): ToolExecutor {
 function deriveSessionTitle(prompt: string): string {
   const cleaned = prompt.replace(/\s+/g, ' ').trim();
   return cleaned.length > 60 ? `${cleaned.slice(0, 57)}…` : cleaned || 'Untitled Session';
+}
+
+function sanitizeSessionSegment(sessionId: string): string {
+  return sessionId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80) || 'default';
+}
+
+function scopeToolsToSession(baseTools: ToolExecutor, sessionId: string): ToolExecutor {
+  const prefix = `${sanitizeSessionSegment(sessionId)}/`;
+  const sessionFolder = sanitizeSessionSegment(sessionId);
+
+  const scopePathArg = (rawPath: unknown): unknown => {
+    if (typeof rawPath !== 'string' || !rawPath.trim()) return rawPath;
+    if (rawPath.startsWith('.agam/tmp/') || rawPath.startsWith(prefix)) return rawPath;
+    if (rawPath.includes('..') || rawPath.startsWith('/')) return rawPath;
+    return `${prefix}${rawPath.replace(/^\.\//, '')}`;
+  };
+
+  const scopeSubdirArg = (rawSubdir: unknown): string => {
+    if (typeof rawSubdir !== 'string' || !rawSubdir.trim() || rawSubdir === '.') {
+      return sessionFolder;
+    }
+    if (rawSubdir === sessionFolder || rawSubdir.startsWith(prefix)) return rawSubdir;
+    if (rawSubdir.includes('..') || rawSubdir.startsWith('/')) return rawSubdir;
+    return `${prefix}${rawSubdir.replace(/^\.\//, '')}`;
+  };
+
+  return {
+    listTools: () => baseTools.listTools(),
+    getTool: (qualifiedName: string) => {
+      const tool = baseTools.getTool(qualifiedName);
+      if (!tool || tool.descriptor.server !== 'local-docs') return tool;
+
+      return {
+        ...tool,
+        execute: async (rawArgs, ctx) => {
+          const args =
+            rawArgs && typeof rawArgs === 'object'
+              ? { ...(rawArgs as Record<string, unknown>) }
+              : {};
+
+          if (tool.descriptor.name === 'list_workspace_files' || tool.descriptor.name === 'search_local_docs') {
+            args.subdir = scopeSubdirArg(args.subdir);
+          } else if ('path' in args) {
+            args.path = scopePathArg(args.path);
+          }
+
+          return tool.execute(args, ctx);
+        },
+      };
+    },
+  };
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -297,18 +348,31 @@ export function createApp(options: CreateAppOptions = {}) {
   app.delete('/api/sessions/:id', (c) => {
     const id = c.req.param('id');
     db.deleteSession(id);
+    const sessionDir = resolve(workspaceDir, sanitizeSessionSegment(id));
+    if (existsSync(sessionDir)) {
+      rmSync(sessionDir, { recursive: true, force: true });
+    }
     return c.json({ ok: true });
   });
 
-  // --- Local Workspace File Upload ---
+  // --- Per-Session Local Workspace Files ---
+
+  function resolveSessionWorkspace(sessionId?: string): string {
+    if (!sessionId?.trim()) return workspaceDir;
+    return resolve(workspaceDir, sanitizeSessionSegment(sessionId));
+  }
 
   app.get('/api/workspace/files', async (c) => {
-    mkdirSync(workspaceDir, { recursive: true });
-    const entries = await readdir(workspaceDir, { withFileTypes: true });
+    const sessionId = c.req.query('sessionId');
+    const targetDir = resolveSessionWorkspace(sessionId);
+    if (!existsSync(targetDir)) {
+      return c.json({ files: [] });
+    }
+    const entries = await readdir(targetDir, { withFileTypes: true });
     const files: Array<{ name: string; sizeBytes: number; modifiedAt: string }> = [];
     for (const entry of entries) {
       if (!entry.isFile() || entry.name.startsWith('.')) continue;
-      const info = await stat(resolve(workspaceDir, entry.name));
+      const info = await stat(resolve(targetDir, entry.name));
       files.push({
         name: entry.name,
         sizeBytes: info.size,
@@ -320,6 +384,7 @@ export function createApp(options: CreateAppOptions = {}) {
   });
 
   app.post('/api/workspace/upload', async (c) => {
+    const sessionId = c.req.query('sessionId');
     const formData = await c.req.formData().catch(() => null);
     if (!formData) {
       return c.json({ error: 'Expected multipart/form-data with a "file" field.' }, 400);
@@ -345,9 +410,10 @@ export function createApp(options: CreateAppOptions = {}) {
       );
     }
 
-    mkdirSync(workspaceDir, { recursive: true });
+    const targetDir = resolveSessionWorkspace(sessionId);
+    mkdirSync(targetDir, { recursive: true });
     const bytes = Buffer.from(await uploaded.arrayBuffer());
-    await writeFile(resolve(workspaceDir, safeName), bytes);
+    await writeFile(resolve(targetDir, safeName), bytes);
 
     return c.json({
       file: {
@@ -355,6 +421,23 @@ export function createApp(options: CreateAppOptions = {}) {
         sizeBytes: bytes.byteLength,
       },
     }, 201);
+  });
+
+  app.delete('/api/workspace/files/:name', async (c) => {
+    const sessionId = c.req.query('sessionId');
+    const rawName = c.req.param('name');
+    const safeName = basename(rawName);
+    if (!safeName || safeName !== rawName || safeName.startsWith('.')) {
+      return c.json({ error: 'Invalid filename.' }, 400);
+    }
+
+    const targetPath = resolve(resolveSessionWorkspace(sessionId), safeName);
+    if (!existsSync(targetPath)) {
+      return c.json({ error: `File "${safeName}" not found.` }, 404);
+    }
+
+    await unlink(targetPath);
+    return c.json({ ok: true });
   });
 
   // --- Shared SSE Run Stream Helper ---
@@ -521,7 +604,7 @@ export function createApp(options: CreateAppOptions = {}) {
     const runner = new AgentRunner({
       router,
       guard,
-      tools,
+      tools: scopeToolsToSession(tools, req.sessionId),
       budget,
       localProfile: req.localProfile,
       cloudProfile: req.cloudProfile,
@@ -592,7 +675,7 @@ export function createApp(options: CreateAppOptions = {}) {
     const runner = new AgentRunner({
       router,
       guard,
-      tools,
+      tools: scopeToolsToSession(tools, session.id),
       budget: run.budget,
       localProfile: run.localProfile,
       cloudProfile: run.cloudProfile,

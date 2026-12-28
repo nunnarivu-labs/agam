@@ -19,6 +19,7 @@ interface ChatPaneProps {
   onSend: (prompt: string) => void;
   onAbort: () => void;
   onUploadFiles: (files: FileList | File[]) => void;
+  onDeleteFile: (name: string) => void;
   onApprove: (approved: boolean) => void;
 }
 
@@ -32,6 +33,7 @@ export function ChatPane({
   onSend,
   onAbort,
   onUploadFiles,
+  onDeleteFile,
   onApprove,
 }: ChatPaneProps) {
   const [draft, setDraft] = useState('');
@@ -106,9 +108,18 @@ export function ChatPane({
           {workspaceFiles.map((f) => (
             <span
               key={f.name}
-              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[var(--text-secondary)]"
+              className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-1.5 pr-1 py-0.5 font-mono text-[var(--text-secondary)]"
             >
-              {f.name}
+              <span>{f.name}</span>
+              <button
+                type="button"
+                disabled={isStreaming}
+                aria-label={`Remove ${f.name}`}
+                onClick={() => onDeleteFile(f.name)}
+                className="rounded px-1 text-[var(--text-muted)] hover:bg-[var(--badge-rose-bg)] hover:text-[var(--badge-rose-text)] disabled:opacity-40"
+              >
+                ×
+              </button>
             </span>
           ))}
         </div>

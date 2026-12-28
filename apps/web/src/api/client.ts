@@ -160,17 +160,20 @@ export async function deleteSession(sessionId: string): Promise<void> {
   });
 }
 
-export async function fetchWorkspaceFiles(): Promise<WorkspaceFileInfo[]> {
-  const res = await fetch('/api/workspace/files');
+export async function fetchWorkspaceFiles(sessionId: string): Promise<WorkspaceFileInfo[]> {
+  const res = await fetch(`/api/workspace/files?sessionId=${encodeURIComponent(sessionId)}`);
   if (!res.ok) return [];
   const data = (await res.json()) as { files?: WorkspaceFileInfo[] };
   return data.files ?? [];
 }
 
-export async function uploadWorkspaceFile(file: File): Promise<{ name: string; sizeBytes: number }> {
+export async function uploadWorkspaceFile(
+  file: File,
+  sessionId: string,
+): Promise<{ name: string; sizeBytes: number }> {
   const form = new FormData();
   form.append('file', file);
-  const res = await fetch('/api/workspace/upload', {
+  const res = await fetch(`/api/workspace/upload?sessionId=${encodeURIComponent(sessionId)}`, {
     method: 'POST',
     body: form,
   });
@@ -181,6 +184,17 @@ export async function uploadWorkspaceFile(file: File): Promise<{ name: string; s
     throw new Error(body?.error ?? `Upload failed (${res.status})`);
   }
   return body.file;
+}
+
+export async function deleteWorkspaceFile(name: string, sessionId: string): Promise<void> {
+  const res = await fetch(
+    `/api/workspace/files/${encodeURIComponent(name)}?sessionId=${encodeURIComponent(sessionId)}`,
+    { method: 'DELETE' },
+  );
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error ?? `Failed to remove file (${res.status})`);
+  }
 }
 
 interface SseCallbacks {
