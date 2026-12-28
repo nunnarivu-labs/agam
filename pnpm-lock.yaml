@@ -21,6 +21,12 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@7.3.0(@types/node@26.6.12)(tsx@4.23.16))
 
+  packages/runtime:
+    dependencies:
+      '@agam/shared':
+        specifier: workspace:*
+        version: link:../shared
+
   packages/shared:
     dependencies:
       zod:

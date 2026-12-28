@@ -80,7 +80,7 @@ pnpm test
 Agam is being built incrementally in 10 verifiable milestones:
 
 - [x] **Step 1:** Monorepo scaffold & `@agam/shared` Zod v4 contracts (`agam.config.json`, `mcp.config.json`)
-- [ ] **Step 2:** Transport-level `ZeroLeakGuard` (one-way privacy lock, loopback-only `fetch`, locality filtering, egress byte counter)
+- [x] **Step 2:** Transport-level `ZeroLeakGuard` (one-way privacy lock, loopback-only `fetch`, locality filtering, egress byte counter)
 - [ ] **Step 3:** `ModelRouter` & BYOK streaming adapters (LM Studio, Ollama, cloud OpenAI-compatible, `hybrid` cascade routing)
 - [ ] **Step 4:** Core `AgentRunner` `AsyncGenerator<RuntimeEvent>` loop, budget enforcement, malformed-arg self-correction & CLI runner
 - [ ] **Step 5:** Built-in `localDocsServer` MCP v2 server (PDF/Markdown read tools + mutating `write_markdown_summary`)
