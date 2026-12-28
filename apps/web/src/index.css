@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Light defaults + fallback for browsers without light-dark() */
+  --bg-page: #f8fafc;
+  --bg-header: #ffffff;
+  --bg-panel: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --bg-input: #ffffff;
+  --bg-code: #f8fafc;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --focus-ring: #059669;
+  --scrollbar-thumb: #94a3b8;
+  --scrollbar-track: #f1f5f9;
+
+  --badge-emerald-bg: #ecfdf5;
+  --badge-emerald-text: #047857;
+  --badge-emerald-border: #a7f3d0;
+  --badge-amber-bg: #fffbeb;
+  --badge-amber-text: #b45309;
+  --badge-amber-border: #fde68a;
+  --badge-sky-bg: #f0f9ff;
+  --badge-sky-text: #0369a1;
+  --badge-sky-border: #bae6fd;
+  --badge-violet-bg: #f5f3ff;
+  --badge-violet-text: #6d28d9;
+  --badge-violet-border: #ddd6fe;
+  --badge-rose-bg: #fff1f2;
+  --badge-rose-text: #be123c;
+  --badge-rose-border: #fecdd3;
+  --badge-cyan-bg: #ecfeff;
+  --badge-cyan-text: #0e7490;
+  --badge-cyan-border: #a5f3fc;
+
+  @media (prefers-color-scheme: dark) {
+    --bg-page: #09090b;
+    --bg-header: #111114;
+    --bg-panel: #111114;
+    --bg-subtle: #18181b;
+    --bg-input: #09090b;
+    --bg-code: #09090b;
+    --border-subtle: #27272a;
+    --border-strong: #3f3f46;
+    --text-primary: #f4f4f5;
+    --text-secondary: #a1a1aa;
+    --text-muted: #71717a;
+    --focus-ring: #34d399;
+    --scrollbar-thumb: #52525b;
+    --scrollbar-track: #18181b;
+
+    --badge-emerald-bg: rgba(6, 78, 59, 0.45);
+    --badge-emerald-text: #6ee7b7;
+    --badge-emerald-border: rgba(16, 185, 129, 0.4);
+    --badge-amber-bg: rgba(120, 53, 15, 0.45);
+    --badge-amber-text: #fcd34d;
+    --badge-amber-border: rgba(245, 158, 11, 0.4);
+    --badge-sky-bg: rgba(12, 74, 110, 0.45);
+    --badge-sky-text: #7dd3fc;
+    --badge-sky-border: rgba(14, 165, 233, 0.4);
+    --badge-violet-bg: rgba(76, 29, 149, 0.45);
+    --badge-violet-text: #c4b5fd;
+    --badge-violet-border: rgba(139, 92, 246, 0.4);
+    --badge-rose-bg: rgba(136, 19, 55, 0.45);
+    --badge-rose-text: #fda4af;
+    --badge-rose-border: rgba(244, 63, 94, 0.4);
+    --badge-cyan-bg: rgba(22, 78, 99, 0.45);
+    --badge-cyan-text: #67e8f9;
+    --badge-cyan-border: rgba(6, 182, 212, 0.4);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --bg-page: light-dark(#f8fafc, #09090b);
+    --bg-header: light-dark(#ffffff, #111114);
+    --bg-panel: light-dark(#ffffff, #111114);
+    --bg-subtle: light-dark(#f1f5f9, #18181b);
+    --bg-input: light-dark(#ffffff, #09090b);
+    --bg-code: light-dark(#f8fafc, #09090b);
+    --border-subtle: light-dark(#e2e8f0, #27272a);
+    --border-strong: light-dark(#cbd5e1, #3f3f46);
+    --text-primary: light-dark(#0f172a, #f4f4f5);
+    --text-secondary: light-dark(#475569, #a1a1aa);
+    --text-muted: light-dark(#64748b, #71717a);
+    --focus-ring: light-dark(#059669, #34d399);
+    --scrollbar-thumb: light-dark(#94a3b8, #52525b);
+    --scrollbar-track: light-dark(#f1f5f9, #18181b);
+
+    --badge-emerald-bg: light-dark(#ecfdf5, rgba(6, 78, 59, 0.45));
+    --badge-emerald-text: light-dark(#047857, #6ee7b7);
+    --badge-emerald-border: light-dark(#a7f3d0, rgba(16, 185, 129, 0.4));
+    --badge-amber-bg: light-dark(#fffbeb, rgba(120, 53, 15, 0.45));
+    --badge-amber-text: light-dark(#b45309, #fcd34d);
+    --badge-amber-border: light-dark(#fde68a, rgba(245, 158, 11, 0.4));
+    --badge-sky-bg: light-dark(#f0f9ff, rgba(12, 74, 110, 0.45));
+    --badge-sky-text: light-dark(#0369a1, #7dd3fc);
+    --badge-sky-border: light-dark(#bae6fd, rgba(14, 165, 233, 0.4));
+    --badge-violet-bg: light-dark(#f5f3ff, rgba(76, 29, 149, 0.45));
+    --badge-violet-text: light-dark(#6d28d9, #c4b5fd);
+    --badge-violet-border: light-dark(#ddd6fe, rgba(139, 92, 246, 0.4));
+    --badge-rose-bg: light-dark(#fff1f2, rgba(136, 19, 55, 0.45));
+    --badge-rose-text: light-dark(#be123c, #fda4af);
+    --badge-rose-border: light-dark(#fecdd3, rgba(244, 63, 94, 0.4));
+    --badge-cyan-bg: light-dark(#ecfeff, rgba(22, 78, 99, 0.45));
+    --badge-cyan-text: light-dark(#0e7490, #67e8f9);
+    --badge-cyan-border: light-dark(#a5f3fc, rgba(6, 182, 212, 0.4));
+  }
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+}
+
+.agam-scroll {
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+}
+
+@supports not (scrollbar-color: auto) {
+  .agam-scroll {
+    scrollbar-width: auto;
+  }
+
+  .agam-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .agam-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
+
+  .agam-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+:where(button, select, input, textarea, a):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

@@ -243,6 +243,59 @@ describe('ModelRouter', () => {
       expect(result?.usage).toEqual({ inputTokens: 80, outputTokens: 20, totalTokens: 100 });
     });
 
+    it('serializes assistant tool-call history with non-null content and valid JSON arguments for LM Studio', async () => {
+      let sentBody: { messages?: Array<Record<string, unknown>> } = {};
+      const mockFetch = vi.fn(async (_url, init) => {
+        sentBody = JSON.parse(String(init?.body)) as typeof sentBody;
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { role: 'assistant', content: 'It is 10:56 AM.' } }],
+            usage: { prompt_tokens: 30, completion_tokens: 10, total_tokens: 40 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      });
+
+      const guard = new ZeroLeakGuard('zero_leak', mockFetch);
+      const router = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
+
+      for await (const _ of router.streamTurn({
+        messages: [
+          { role: 'user', content: 'What time is it?' },
+          {
+            role: 'assistant',
+            content: '',
+            toolCalls: [{ id: '296158026', name: 'system__get_local_time', argumentsJson: '' }],
+          },
+          {
+            role: 'tool',
+            toolCallId: '296158026',
+            toolName: 'system__get_local_time',
+            content: '{"local":"10:56 AM"}',
+          },
+        ],
+      })) {
+        // drain
+      }
+
+      expect(sentBody.messages?.[1]).toEqual({
+        role: 'assistant',
+        content: '',
+        tool_calls: [
+          {
+            id: '296158026',
+            type: 'function',
+            function: { name: 'system__get_local_time', arguments: '{}' },
+          },
+        ],
+      });
+      expect(sentBody.messages?.[2]).toEqual({
+        role: 'tool',
+        tool_call_id: '296158026',
+        content: '{"local":"10:56 AM"}',
+      });
+    });
+
     it('blocks a misconfigured non-loopback local override in zero_leak mode via ZeroLeakGuard', async () => {
       const mockFetch = vi.fn(async () => new Response('never-called'));
       const guard = new ZeroLeakGuard('zero_leak', mockFetch);

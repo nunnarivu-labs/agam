@@ -73,6 +73,18 @@ pnpm typecheck
 pnpm test
 ```
 
+### Run the Workbench UI
+- **Development (Hono API + Vite with `/api` proxy):**
+  ```bash
+  pnpm dev
+  # Open http://localhost:5173
+  ```
+- **Production (single `localhost:3001` port serving both API and UI):**
+  ```bash
+  pnpm build && pnpm start
+  # Open http://localhost:3001
+  ```
+
 ---
 
 ## Implementation Progress
@@ -83,9 +95,9 @@ Agam is being built incrementally in 10 verifiable milestones:
 - [x] **Step 2:** Transport-level `ZeroLeakGuard` (one-way privacy lock, loopback-only `fetch`, locality filtering, egress byte counter)
 - [x] **Step 3:** `ModelRouter` & BYOK streaming adapters (LM Studio, Ollama, cloud OpenAI-compatible, `hybrid` cascade routing)
 - [x] **Step 4:** Core `AgentRunner` `AsyncGenerator<RuntimeEvent>` loop, budget enforcement, malformed-arg self-correction & CLI runner
-- [ ] **Step 5:** Built-in `localDocsServer` MCP v2 server (PDF/Markdown read tools + mutating `write_markdown_summary`)
-- [ ] **Step 6:** Multi-transport `McpHostManager` (`stdio`, `Streamable HTTP`, deterministic tool sorting, MRTR `InputRequiredResult`)
-- [ ] **Step 7:** Cache-aware `ContextManager` (static prefix, `> 8 KB` disk spillover, threshold compaction)
-- [ ] **Step 8:** `@agam/server` Hono SSE API, SQLite persistence, durable HITL pause/resume & trace replay
-- [ ] **Step 9:** `@agam/web` Vite + React split-pane Workbench & Live Execution Waterfall Inspector
+- [x] **Step 5:** Minimal Hono SSE server (`@agam/server`) & simple Split-Pane Workbench + Live Execution Waterfall UI (`@agam/web`)
+- [ ] **Step 6:** Built-in `localDocsServer` MCP v2 server (PDF/Markdown read tools + mutating `write_markdown_summary`)
+- [ ] **Step 7:** Multi-transport `McpHostManager` (`stdio`, `Streamable HTTP`, deterministic tool sorting, MRTR `InputRequiredResult`) + UI MCP status pills
+- [ ] **Step 8:** Cache-aware `ContextManager` (static prefix, `> 8 KB` disk spillover, threshold compaction)
+- [ ] **Step 9:** SQLite persistence, durable HITL pause/resume (`POST /api/runs/:id/approve`), local PDF/MD upload & TanStack Router Trace Replay
 - [ ] **Step 10:** 25–30 case automated evaluation suite (`scripts/eval.ts`), failure-mode documentation & benchmark scorecard

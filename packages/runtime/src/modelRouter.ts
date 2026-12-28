@@ -88,13 +88,16 @@ function toChatCompletionsMessages(messages: ChatMessage[]): unknown[] {
     if (msg.role === 'assistant') {
       const payload: Record<string, unknown> = {
         role: 'assistant',
-        content: msg.content || null,
+        content: msg.content ?? '',
       };
       if (msg.toolCalls && msg.toolCalls.length > 0) {
         payload.tool_calls = msg.toolCalls.map((tc) => ({
           id: tc.id,
           type: 'function',
-          function: { name: tc.name, arguments: tc.argumentsJson },
+          function: {
+            name: tc.name,
+            arguments: tc.argumentsJson.trim() || '{}',
+          },
         }));
       }
       return payload;
@@ -103,7 +106,6 @@ function toChatCompletionsMessages(messages: ChatMessage[]): unknown[] {
       return {
         role: 'tool',
         tool_call_id: msg.toolCallId,
-        name: msg.toolName,
         content: msg.content,
       };
     }
