@@ -11,9 +11,12 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "cli": "tsx scripts/cli.ts"
   },
   "devDependencies": {
+    "@agam/runtime": "workspace:*",
+    "@agam/shared": "workspace:*",
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
