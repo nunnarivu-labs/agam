@@ -1,0 +1,56 @@
+{
+  "defaultPrivacyMode": "zero_leak",
+  "workspaceDir": "./workspace",
+  "defaultLocalProfile": "lm-studio-default",
+  "defaultCloudProfile": "openai-mini",
+  "localProfiles": {
+    "lm-studio-default": {
+      "label": "LM Studio (localhost:1235)",
+      "preset": "lm_studio",
+      "baseUrl": "http://localhost:1235/v1",
+      "apiMode": "chat_completions",
+      "model": "local-model"
+    },
+    "ollama-default": {
+      "label": "Ollama (localhost:11434)",
+      "preset": "ollama",
+      "baseUrl": "http://localhost:11434/v1",
+      "apiMode": "chat_completions",
+      "model": "qwen2.5:14b"
+    }
+  },
+  "cloudProfiles": {
+    "openai-mini": {
+      "label": "OpenAI GPT-4o Mini",
+      "enabled": false,
+      "provider": "openai",
+      "baseUrl": "https://api.openai.com/v1",
+      "apiMode": "chat_completions",
+      "model": "gpt-4o-mini",
+      "apiKeyEnvVar": "OPENAI_API_KEY",
+      "inputCostPer1MTokensUsd": 0.15,
+      "outputCostPer1MTokensUsd": 0.6
+    },
+    "gemini-flash": {
+      "label": "Gemini 2.5 Flash (OpenAI-compat)",
+      "enabled": false,
+      "provider": "gemini_compat",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "apiMode": "chat_completions",
+      "model": "gemini-2.5-flash",
+      "apiKeyEnvVar": "GEMINI_API_KEY"
+    }
+  },
+  "context": {
+    "maxContextTokens": 32768,
+    "compactionThresholdRatio": 0.75,
+    "preserveRecentTurns": 4,
+    "spilloverThresholdBytes": 8192
+  },
+  "defaultBudget": {
+    "maxSteps": 12,
+    "maxInputTokens": 64000,
+    "maxCostUsd": 0.5,
+    "toolTimeoutMs": 30000
+  }
+}

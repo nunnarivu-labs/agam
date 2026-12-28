@@ -1,0 +1,20 @@
+{
+  "servers": [
+    {
+      "id": "local-docs",
+      "description": "Built-in local private document workbench (PDF & Markdown)",
+      "transport": "stdio",
+      "locality": "local_only",
+      "enabled": true,
+      "command": "pnpm",
+      "args": ["--filter", "@agam/mcp", "exec", "tsx", "src/localDocsServer.ts"],
+      "toolSafetyOverrides": {
+        "list_workspace_files": "read_only",
+        "extract_pdf_text": "read_only",
+        "read_file_chunk": "read_only",
+        "search_local_docs": "read_only",
+        "write_markdown_summary": "mutating"
+      }
+    }
+  ]
+}
