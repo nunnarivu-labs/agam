@@ -6,8 +6,8 @@ import {
   createInitialRunState,
   InMemoryToolRegistry,
   ModelRouter,
-  ZeroLeakGuard,
-  ZeroLeakViolationError,
+  LocalGuard,
+  LocalModeViolationError,
   type AgentRunState,
   type ToolExecutor,
 } from '@agam/runtime';
@@ -21,7 +21,7 @@ import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 
 interface InMemorySession {
-  guard: ZeroLeakGuard;
+  guard: LocalGuard;
   state: AgentRunState;
 }
 
@@ -119,7 +119,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   /**
    * Queries a local OpenAI-compatible server's `/models` endpoint (LM Studio / Ollama)
-   * strictly through ZeroLeakGuard so discovery never leaves loopback.
+   * strictly through LocalGuard so discovery never leaves loopback.
    */
   app.get('/api/models/local', async (c) => {
     const profileId = c.req.query('profile') || config.defaultLocalProfile;
@@ -133,7 +133,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
     const baseUrl = rawBaseUrl.replace(/\/+$/, '');
     const modelsUrl = `${baseUrl}/models`;
-    const localGuard = new ZeroLeakGuard('zero_leak', options.baseFetch);
+    const localGuard = new LocalGuard('local', options.baseFetch);
 
     try {
       const res = await localGuard.guardedFetch(modelsUrl, {
@@ -168,7 +168,7 @@ export function createApp(options: CreateAppOptions = {}) {
         models: [...ids].sort((a, b) => a.localeCompare(b)),
       });
     } catch (err) {
-      if (err instanceof ZeroLeakViolationError) {
+      if (err instanceof LocalModeViolationError) {
         return c.json({ error: err.message }, 403);
       }
       return c.json({
@@ -201,7 +201,7 @@ export function createApp(options: CreateAppOptions = {}) {
     let session = sessions.get(req.sessionId);
     if (!session) {
       session = {
-        guard: new ZeroLeakGuard(requestedMode, options.baseFetch),
+        guard: new LocalGuard(requestedMode, options.baseFetch),
         state: createInitialRunState(),
       };
       sessions.set(req.sessionId, session);

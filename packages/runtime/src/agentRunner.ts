@@ -8,7 +8,7 @@ import type {
 } from '@agam/shared';
 import type { ModelRouter, ModelTurnResult } from './modelRouter.js';
 import type { RegisteredTool, ToolExecutionResult, ToolExecutor } from './toolRegistry.js';
-import type { ZeroLeakGuard } from './zeroLeakGuard.js';
+import type { LocalGuard } from './localGuard.js';
 
 export interface PendingApproval {
   step: number;
@@ -41,7 +41,7 @@ export interface ApprovalDecision {
 
 export interface AgentRunnerOptions {
   router: ModelRouter;
-  guard: ZeroLeakGuard;
+  guard: LocalGuard;
   tools: ToolExecutor;
   budget: RunBudget;
   systemPrompt?: string;
@@ -215,7 +215,7 @@ export class AgentRunner {
       state.step += 1;
       const currentStep = state.step;
 
-      // Strip network-tagged tools in zero_leak mode before exposing schemas to the model
+      // Strip network-tagged tools in local mode before exposing schemas to the model
       const activeTools = guard.filterByLocality(tools.listTools());
 
       // Escalate to cloud in hybrid mode if a previous local step failed argument validation

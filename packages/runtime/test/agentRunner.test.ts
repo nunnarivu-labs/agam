@@ -4,10 +4,10 @@ import { z } from 'zod';
 import { AgentRunner, createInitialRunState } from '../src/agentRunner.js';
 import { ModelRouter } from '../src/modelRouter.js';
 import { fromSafeParseSchema, InMemoryToolRegistry } from '../src/toolRegistry.js';
-import { ZeroLeakGuard } from '../src/zeroLeakGuard.js';
+import { LocalGuard } from '../src/localGuard.js';
 
 const TEST_CONFIG: AgamConfig = {
-  defaultPrivacyMode: 'zero_leak',
+  defaultPrivacyMode: 'local',
   workspaceDir: './workspace',
   defaultLocalProfile: 'lm-studio',
   localProfiles: {
@@ -87,7 +87,7 @@ describe('AgentRunner', () => {
       )
       .mockResolvedValueOnce(jsonChatResponse({ content: 'The sum is 5.' }));
 
-    const guard = new ZeroLeakGuard('zero_leak', mockFetch);
+    const guard = new LocalGuard('local', mockFetch);
     const router = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
     const tools = new InMemoryToolRegistry().register({
       descriptor: {
@@ -157,7 +157,7 @@ describe('AgentRunner', () => {
       // Step 4: final answer
       .mockResolvedValueOnce(jsonChatResponse({ content: 'Fixed! The answer is 5.' }));
 
-    const guard = new ZeroLeakGuard('zero_leak', mockFetch);
+    const guard = new LocalGuard('local', mockFetch);
     const router = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
     const executeSpy = vi.fn(async (args: unknown) => {
       const { a, b } = args as { a: number; b: number };
@@ -203,7 +203,7 @@ describe('AgentRunner', () => {
       }),
     );
 
-    const guard = new ZeroLeakGuard('zero_leak', mockFetch);
+    const guard = new LocalGuard('local', mockFetch);
     const router = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
     const tools = new InMemoryToolRegistry().register({
       descriptor: {
@@ -247,7 +247,7 @@ describe('AgentRunner', () => {
       )
       .mockResolvedValueOnce(jsonChatResponse({ content: 'Saved summary.md.' }));
 
-    const guard = new ZeroLeakGuard('zero_leak', mockFetch);
+    const guard = new LocalGuard('local', mockFetch);
     const router = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
     const writeSpy = vi.fn(async () => ({ status: 'ok' as const, output: { written: true } }));
 
@@ -309,7 +309,7 @@ describe('AgentRunner', () => {
       )
       .mockResolvedValueOnce(jsonChatResponse({ content: 'The tool timed out.' }));
 
-    const guard = new ZeroLeakGuard('zero_leak', mockFetch);
+    const guard = new LocalGuard('local', mockFetch);
     const router = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
     const tools = new InMemoryToolRegistry().register({
       descriptor: {
@@ -341,7 +341,7 @@ describe('AgentRunner', () => {
     });
   });
 
-  it('strips network tools from the LLM prompt and blocks direct calls in zero_leak mode', async () => {
+  it('strips network tools from the LLM prompt and blocks direct calls in local mode', async () => {
     let sentTools: unknown;
     const mockFetch = vi
       .fn()
@@ -353,9 +353,9 @@ describe('AgentRunner', () => {
           toolCalls: [{ id: 'call_net', name: 'web__search', arguments: '{"q":"secret"}' }],
         });
       })
-      .mockResolvedValueOnce(jsonChatResponse({ content: 'Cannot access the web in Zero-Leak Mode.' }));
+      .mockResolvedValueOnce(jsonChatResponse({ content: 'Cannot access the web in Local Mode.' }));
 
-    const guard = new ZeroLeakGuard('zero_leak', mockFetch);
+    const guard = new LocalGuard('local', mockFetch);
     const router = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
     const netSpy = vi.fn(async () => ({ status: 'ok' as const, output: 'leaked' }));
 

@@ -17,7 +17,7 @@ describe('@agam/shared schemas', () => {
     const raw = JSON.parse(readFileSync(resolve(REPO_ROOT, 'agam.config.json'), 'utf-8'));
     const parsed = AgamConfigSchema.parse(raw);
 
-    expect(parsed.defaultPrivacyMode).toBe('zero_leak');
+    expect(parsed.defaultPrivacyMode).toBe('local');
     expect(parsed.defaultLocalProfile).toBe('lm-studio-default');
     expect(parsed.localProfiles['lm-studio-default']?.baseUrl).toBe('http://localhost:1235/v1');
     expect(parsed.localProfiles['ollama-default']?.baseUrl).toBe('http://localhost:11434/v1');

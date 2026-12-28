@@ -27,8 +27,8 @@ export function App() {
   });
 
   const [sessionId, setSessionId] = useState(createId);
-  const [privacyMode, setPrivacyMode] = useState<PrivacyMode>('zero_leak');
-  const [sessionLockedToZeroLeak, setSessionLockedToZeroLeak] = useState(false);
+  const [privacyMode, setPrivacyMode] = useState<PrivacyMode>('local');
+  const [sessionLockedToLocal, setSessionLockedToLocal] = useState(false);
   const [localProfile, setLocalProfile] = useState('');
   const [cloudProfile, setCloudProfile] = useState('');
   const [customBaseUrl, setCustomBaseUrl] = useState('');
@@ -59,7 +59,7 @@ export function App() {
     setTotalTokens(0);
     setExternalBytesSent(0);
     setErrorMessage(null);
-    setSessionLockedToZeroLeak(false);
+    setSessionLockedToLocal(false);
     if (config) setPrivacyMode(config.defaultPrivacyMode);
   };
 
@@ -67,8 +67,8 @@ export function App() {
     setErrorMessage(null);
     setIsStreaming(true);
 
-    if (privacyMode === 'zero_leak') {
-      setSessionLockedToZeroLeak(true);
+    if (privacyMode === 'local') {
+      setSessionLockedToLocal(true);
     }
 
     const userMsg: UiMessage = { id: createId(), role: 'user', content: prompt };
@@ -159,7 +159,7 @@ export function App() {
       <TopBar
         config={config}
         privacyMode={privacyMode}
-        sessionLockedToZeroLeak={sessionLockedToZeroLeak}
+        sessionLockedToLocal={sessionLockedToLocal}
         externalBytesSent={externalBytesSent}
         localProfile={localProfile}
         cloudProfile={cloudProfile}

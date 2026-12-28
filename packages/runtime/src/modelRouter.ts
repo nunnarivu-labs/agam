@@ -8,7 +8,7 @@ import type {
   ToolCallMessagePart,
   ToolDescriptor,
 } from '@agam/shared';
-import type { ZeroLeakGuard } from './zeroLeakGuard.js';
+import type { LocalGuard } from './localGuard.js';
 
 export type RoutingTask = 'routine' | 'complex' | 'escalated';
 
@@ -56,7 +56,7 @@ export type ModelStreamChunk =
 
 export interface ModelRouterOptions {
   config: AgamConfig;
-  guard: ZeroLeakGuard;
+  guard: LocalGuard;
   /** Injectable environment map for reading BYOK API keys & overrides (defaults to process.env) */
   env?: Record<string, string | undefined>;
 }
@@ -192,11 +192,11 @@ async function* readSseJsonEvents(body: ReadableStream<Uint8Array>): AsyncGenera
 
 /**
  * Unified OpenAI-compatible Model Router for local (LM Studio / Ollama) and cloud BYOK models.
- * All HTTP traffic passes strictly through `ZeroLeakGuard.guardedFetch`.
+ * All HTTP traffic passes strictly through `LocalGuard.guardedFetch`.
  */
 export class ModelRouter {
   private readonly config: AgamConfig;
-  private readonly guard: ZeroLeakGuard;
+  private readonly guard: LocalGuard;
   private readonly env: Record<string, string | undefined>;
 
   constructor(options: ModelRouterOptions) {
@@ -212,7 +212,7 @@ export class ModelRouter {
     const mode = this.guard.privacyMode;
     const task = req.task ?? 'routine';
 
-    if (mode === 'zero_leak') {
+    if (mode === 'local') {
       return this.resolveLocalTarget(req.localProfile, req.localProviderOverride);
     }
 

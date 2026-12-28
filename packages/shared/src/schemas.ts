@@ -9,7 +9,7 @@ import type {
   ToolSafety,
 } from './types.js';
 
-export const PrivacyModeSchema = z.enum(['zero_leak', 'hybrid', 'cloud']) satisfies z.ZodType<PrivacyMode>;
+export const PrivacyModeSchema = z.enum(['local', 'hybrid', 'cloud']) satisfies z.ZodType<PrivacyMode>;
 
 export const ModelRouteSchema = z.enum(['local', 'cloud']);
 
@@ -67,7 +67,7 @@ const ProfileIdSchema = z
 
 export const AgamConfigSchema = z
   .object({
-    defaultPrivacyMode: PrivacyModeSchema.default('zero_leak'),
+    defaultPrivacyMode: PrivacyModeSchema.default('local'),
     workspaceDir: z.string().min(1).default('./workspace'),
     defaultLocalProfile: ProfileIdSchema,
     defaultCloudProfile: ProfileIdSchema.optional(),
@@ -190,7 +190,7 @@ export const RuntimeEventSchema = z.discriminatedUnion('type', [
 
 export const CreateSessionRequestSchema = z.object({
   title: z.string().min(1).max(200).optional(),
-  privacyMode: PrivacyModeSchema.default('zero_leak'),
+  privacyMode: PrivacyModeSchema.default('local'),
 });
 
 export const StartRunRequestSchema = z.object({

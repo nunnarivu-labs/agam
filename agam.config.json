@@ -1,5 +1,5 @@
 {
-  "defaultPrivacyMode": "zero_leak",
+  "defaultPrivacyMode": "local",
   "workspaceDir": "./workspace",
   "defaultLocalProfile": "lm-studio-default",
   "defaultCloudProfile": "openai-mini",

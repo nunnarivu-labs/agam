@@ -8,7 +8,7 @@ import {
   createInitialRunState,
   InMemoryToolRegistry,
   ModelRouter,
-  ZeroLeakGuard,
+  LocalGuard,
 } from '@agam/runtime';
 
 /**
@@ -29,7 +29,7 @@ async function main() {
   const configPath = resolve(import.meta.dirname, '../agam.config.json');
   const config = AgamConfigSchema.parse(JSON.parse(readFileSync(configPath, 'utf-8')));
 
-  const guard = new ZeroLeakGuard(config.defaultPrivacyMode);
+  const guard = new LocalGuard(config.defaultPrivacyMode);
   const router = new ModelRouter({ config, guard });
 
   // Built-in demo read-only tool until Step 5 wires up the real localDocsServer
