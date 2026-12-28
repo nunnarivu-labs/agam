@@ -31,7 +31,7 @@ function applyThemePreference(pref: ThemePreference): void {
 interface TopBarProps {
   config: PublicAgamConfig;
   privacyMode: PrivacyMode;
-  sessionLockedToZeroLeak: boolean;
+  sessionLockedToLocal: boolean;
   externalBytesSent: number;
   localProfile: string;
   cloudProfile: string;
@@ -100,14 +100,14 @@ export function TopBar(props: TopBarProps) {
   const cloudList = Object.values(props.config.cloudProfiles);
 
   const badgeText =
-    props.privacyMode === 'zero_leak'
-      ? `Zero-Leak Active • ${props.externalBytesSent} bytes sent externally`
+    props.privacyMode === 'local'
+      ? `Local Mode • ${props.externalBytesSent} bytes sent externally`
       : props.privacyMode === 'hybrid'
         ? `Hybrid Mode • ${props.externalBytesSent} B external`
         : `Cloud Mode • ${props.externalBytesSent} B external`;
 
   const badgeVars =
-    props.privacyMode === 'zero_leak'
+    props.privacyMode === 'local'
       ? 'border-[var(--badge-emerald-border)] bg-[var(--badge-emerald-bg)] text-[var(--badge-emerald-text)]'
       : props.privacyMode === 'hybrid'
         ? 'border-[var(--badge-amber-border)] bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)]'
@@ -143,11 +143,11 @@ export function TopBar(props: TopBarProps) {
               onChange={(e) => props.onPrivacyModeChange(e.target.value as PrivacyMode)}
               className="min-h-7 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 text-[var(--text-primary)] disabled:opacity-50"
             >
-              <option value="zero_leak">Zero-Leak (Local Only)</option>
-              <option value="hybrid" disabled={props.sessionLockedToZeroLeak}>
+              <option value="local">Local Only</option>
+              <option value="hybrid" disabled={props.sessionLockedToLocal}>
                 Hybrid (Local + Cloud)
               </option>
-              <option value="cloud" disabled={props.sessionLockedToZeroLeak}>
+              <option value="cloud" disabled={props.sessionLockedToLocal}>
                 Cloud (BYOK)
               </option>
             </select>
@@ -172,7 +172,7 @@ export function TopBar(props: TopBarProps) {
             </select>
           </div>
 
-          {props.privacyMode !== 'zero_leak' && cloudList.length > 0 && (
+          {props.privacyMode !== 'local' && cloudList.length > 0 && (
             <div className="flex items-center gap-1.5">
               <label htmlFor={cloudProfileId} className="text-[var(--text-secondary)]">
                 Cloud

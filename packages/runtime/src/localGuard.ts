@@ -1,9 +1,9 @@
 import type { PrivacyMode, ToolLocality } from '@agam/shared';
 
-export class ZeroLeakViolationError extends Error {
+export class LocalModeViolationError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'ZeroLeakViolationError';
+    this.name = 'LocalModeViolationError';
   }
 }
 
@@ -25,15 +25,15 @@ function getBodyByteLength(body: RequestInit['body']): number {
 }
 
 /**
- * Transport-level Zero-Leak Guard.
+ * Transport-level Local Mode Guard.
  *
- * When `privacyMode === 'zero_leak'`:
+ * When `privacyMode === 'local'`:
  *  1. Cannot be downgraded mid-session.
  *  2. Blocks any HTTP request to non-loopback hosts (only localhost, 127.0.0.1, ::1 allowed).
  *  3. Strips and blocks any `network`-tagged MCP servers or tools.
  *  4. Keeps `externalBytesSent` at 0.
  */
-export class ZeroLeakGuard {
+export class LocalGuard {
   private _privacyMode: PrivacyMode;
   private _externalBytesSent = 0;
   private readonly baseFetch: typeof fetch;
@@ -52,9 +52,9 @@ export class ZeroLeakGuard {
   }
 
   setPrivacyMode(nextMode: PrivacyMode): void {
-    if (this._privacyMode === 'zero_leak' && nextMode !== 'zero_leak') {
-      throw new ZeroLeakViolationError(
-        `Cannot downgrade session privacy mode from "zero_leak" to "${nextMode}".`,
+    if (this._privacyMode === 'local' && nextMode !== 'local') {
+      throw new LocalModeViolationError(
+        `Cannot downgrade session privacy mode from "local" to "${nextMode}".`,
       );
     }
     this._privacyMode = nextMode;
@@ -69,14 +69,14 @@ export class ZeroLeakGuard {
     try {
       url = rawUrl instanceof URL ? rawUrl : new URL(rawUrl);
     } catch {
-      throw new ZeroLeakViolationError(`Invalid request URL: "${String(rawUrl)}"`);
+      throw new LocalModeViolationError(`Invalid request URL: "${String(rawUrl)}"`);
     }
 
     const local = isLoopbackUrl(url);
 
-    if (this._privacyMode === 'zero_leak' && !local) {
-      throw new ZeroLeakViolationError(
-        `Zero-Leak Mode blocked outbound request to "${url.hostname}". Only localhost, 127.0.0.1, and ::1 are allowed.`,
+    if (this._privacyMode === 'local' && !local) {
+      throw new LocalModeViolationError(
+        `Local Mode blocked outbound request to "${url.hostname}". Only localhost, 127.0.0.1, and ::1 are allowed.`,
       );
     }
 
@@ -89,14 +89,14 @@ export class ZeroLeakGuard {
   };
 
   filterByLocality<T extends { locality: ToolLocality }>(items: readonly T[]): T[] {
-    if (this._privacyMode !== 'zero_leak') return [...items];
+    if (this._privacyMode !== 'local') return [...items];
     return items.filter((item) => item.locality === 'local_only');
   }
 
   assertLocalityAllowed(label: string, locality: ToolLocality): void {
-    if (this._privacyMode === 'zero_leak' && locality !== 'local_only') {
-      throw new ZeroLeakViolationError(
-        `Zero-Leak Mode blocked network item "${label}". Only "local_only" tools/servers are allowed.`,
+    if (this._privacyMode === 'local' && locality !== 'local_only') {
+      throw new LocalModeViolationError(
+        `Local Mode blocked network item "${label}". Only "local_only" tools/servers are allowed.`,
       );
     }
   }

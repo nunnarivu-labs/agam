@@ -1,10 +1,10 @@
 import type { AgamConfig } from '@agam/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { ModelRouter, type ModelTurnResult } from '../src/modelRouter.js';
-import { ZeroLeakGuard, ZeroLeakViolationError } from '../src/zeroLeakGuard.js';
+import { LocalGuard, LocalModeViolationError } from '../src/localGuard.js';
 
 const TEST_CONFIG: AgamConfig = {
-  defaultPrivacyMode: 'zero_leak',
+  defaultPrivacyMode: 'local',
   workspaceDir: './workspace',
   defaultLocalProfile: 'lm-studio',
   defaultCloudProfile: 'openai-mini',
@@ -80,8 +80,8 @@ function makeSseResponse(chunks: string[]): Response {
 
 describe('ModelRouter', () => {
   describe('route resolution', () => {
-    it('forces local routing in zero_leak mode even for complex or escalated tasks', () => {
-      const guard = new ZeroLeakGuard('zero_leak');
+    it('forces local routing in local mode even for complex or escalated tasks', () => {
+      const guard = new LocalGuard('local');
       const router = new ModelRouter({
         config: TEST_CONFIG,
         guard,
@@ -96,7 +96,7 @@ describe('ModelRouter', () => {
     });
 
     it('cascades routine -> local and complex/escalated -> cloud in hybrid mode', () => {
-      const guard = new ZeroLeakGuard('hybrid');
+      const guard = new LocalGuard('hybrid');
       const router = new ModelRouter({
         config: TEST_CONFIG,
         guard,
@@ -115,14 +115,14 @@ describe('ModelRouter', () => {
     });
 
     it('gracefully falls back to local in hybrid mode when no cloud API key is set', () => {
-      const guard = new ZeroLeakGuard('hybrid');
+      const guard = new LocalGuard('hybrid');
       const router = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
 
       expect(router.resolveTarget({ task: 'complex' }).route).toBe('local');
     });
 
     it('throws clearly in cloud mode when API key is missing or profile is disabled', () => {
-      const guard = new ZeroLeakGuard('cloud');
+      const guard = new LocalGuard('cloud');
       const noKeyRouter = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
       expect(() => noKeyRouter.resolveTarget()).toThrow(/OPENAI_API_KEY/);
 
@@ -137,7 +137,7 @@ describe('ModelRouter', () => {
     });
 
     it('supports AGAM_LOCAL_BASE_URL env override and per-run localProviderOverride', () => {
-      const guard = new ZeroLeakGuard('zero_leak');
+      const guard = new LocalGuard('local');
       const router = new ModelRouter({
         config: TEST_CONFIG,
         guard,
@@ -173,7 +173,7 @@ describe('ModelRouter', () => {
         ]),
       );
 
-      const guard = new ZeroLeakGuard('zero_leak', mockFetch);
+      const guard = new LocalGuard('local', mockFetch);
       const router = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
 
       const tokens: string[] = [];
@@ -215,7 +215,7 @@ describe('ModelRouter', () => {
         ]),
       );
 
-      const guard = new ZeroLeakGuard('zero_leak', mockFetch);
+      const guard = new LocalGuard('local', mockFetch);
       const router = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
 
       const tokens: string[] = [];
@@ -256,7 +256,7 @@ describe('ModelRouter', () => {
         );
       });
 
-      const guard = new ZeroLeakGuard('zero_leak', mockFetch);
+      const guard = new LocalGuard('local', mockFetch);
       const router = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
 
       for await (const _ of router.streamTurn({
@@ -296,9 +296,9 @@ describe('ModelRouter', () => {
       });
     });
 
-    it('blocks a misconfigured non-loopback local override in zero_leak mode via ZeroLeakGuard', async () => {
+    it('blocks a misconfigured non-loopback local override in local mode via LocalGuard', async () => {
       const mockFetch = vi.fn(async () => new Response('never-called'));
-      const guard = new ZeroLeakGuard('zero_leak', mockFetch);
+      const guard = new LocalGuard('local', mockFetch);
       const router = new ModelRouter({ config: TEST_CONFIG, guard, env: {} });
 
       const consume = async () => {
@@ -310,7 +310,7 @@ describe('ModelRouter', () => {
         }
       };
 
-      await expect(consume()).rejects.toThrow(ZeroLeakViolationError);
+      await expect(consume()).rejects.toThrow(LocalModeViolationError);
       expect(mockFetch).not.toHaveBeenCalled();
       expect(guard.externalBytesSent).toBe(0);
     });

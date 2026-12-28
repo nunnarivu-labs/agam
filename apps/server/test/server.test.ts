@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 
 const TEST_CONFIG: AgamConfig = {
-  defaultPrivacyMode: 'zero_leak',
+  defaultPrivacyMode: 'local',
   workspaceDir: './workspace',
   defaultLocalProfile: 'lm-studio-default',
   defaultCloudProfile: 'openai-mini',
@@ -105,7 +105,7 @@ describe('@agam/server', () => {
       expect.objectContaining({ method: 'GET' }),
     );
 
-    // Non-loopback URL must be blocked by ZeroLeakGuard
+    // Non-loopback URL must be blocked by LocalGuard
     const blockedRes = await app.request(
       '/api/models/local?baseUrl=https://api.openai.com/v1',
     );
@@ -113,7 +113,7 @@ describe('@agam/server', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
-  it('streams RuntimeEvents over SSE and enforces one-way zero_leak session locks', async () => {
+  it('streams RuntimeEvents over SSE and enforces one-way local mode session locks', async () => {
     const mockFetch = vi.fn(async () =>
       new Response(
         JSON.stringify({
@@ -136,7 +136,7 @@ describe('@agam/server', () => {
       body: JSON.stringify({
         sessionId: 'sess_1',
         prompt: 'Hi',
-        privacyMode: 'zero_leak',
+        privacyMode: 'local',
       }),
     });
 
@@ -155,7 +155,7 @@ describe('@agam/server', () => {
       externalBytesSent: 0,
     });
 
-    // Attempting to downgrade the same zero_leak session to cloud returns 403
+    // Attempting to downgrade the same local session to cloud returns 403
     const downgradeRes = await app.request('/api/runs/stream', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

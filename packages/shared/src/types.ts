@@ -10,7 +10,7 @@ export interface RunBudget {
   toolTimeoutMs: number;
 }
 
-export type PrivacyMode = 'zero_leak' | 'hybrid' | 'cloud';
+export type PrivacyMode = 'local' | 'hybrid' | 'cloud';
 
 export type ModelRoute = 'local' | 'cloud';
 
@@ -189,7 +189,7 @@ export interface McpServerRuntimeStatus {
   transport: 'stdio' | 'streamable_http';
   locality: ToolLocality;
   connected: boolean;
-  blockedByZeroLeak: boolean;
+  blockedByLocalMode: boolean;
   toolCount: number;
   error?: string;
 }

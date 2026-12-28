@@ -60,7 +60,7 @@ describe('localDocsServer (MCP v2 stdio)', () => {
     );
     writeFileSync(
       join(workspaceDir, 'report.pdf'),
-      buildMinimalPdf('Agam Zero-Leak Private Report 2026'),
+      buildMinimalPdf('Agam Local Private Report 2026'),
     );
 
     client = new Client({ name: 'agam-test-client', version: '0.1.0' });
@@ -121,7 +121,7 @@ describe('localDocsServer (MCP v2 stdio)', () => {
     expect(res.isError).not.toBe(true);
     const data = parseJsonToolText(res) as { totalPages: number; text: string };
     expect(data.totalPages).toBe(1);
-    expect(data.text).toContain('Agam Zero-Leak Private Report 2026');
+    expect(data.text).toContain('Agam Local Private Report 2026');
   });
 
   it('reads bounded line chunks and searches across workspace documents', async () => {
