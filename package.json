@@ -8,7 +8,9 @@
     "node": ">=24.0.0"
   },
   "scripts": {
+    "dev": "pnpm --parallel --filter @agam/server --filter @agam/web dev",
     "build": "pnpm -r build",
+    "start": "pnpm --filter @agam/server start",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:watch": "vitest",

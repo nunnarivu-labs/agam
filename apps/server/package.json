@@ -1,0 +1,17 @@
+{
+  "name": "@agam/server",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@agam/runtime": "workspace:*",
+    "@agam/shared": "workspace:*",
+    "@hono/node-server": "^1.19.9",
+    "hono": "^4.12.8"
+  }
+}
