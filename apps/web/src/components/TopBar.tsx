@@ -1,7 +1,7 @@
 import type { PrivacyMode } from '@agam/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
-import { fetchLocalModels, type PublicAgamConfig } from '../api/client.js';
+import { fetchLocalModels, fetchMcpServers, type PublicAgamConfig } from '../api/client.js';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -89,6 +89,12 @@ export function TopBar(props: TopBarProps) {
     applyThemePreference(next);
   };
 
+  const mcpServersQuery = useQuery({
+    queryKey: ['mcp-servers', props.privacyMode],
+    queryFn: () => fetchMcpServers(props.privacyMode),
+    refetchInterval: 15_000,
+  });
+
   const localModelsQuery = useQuery({
     queryKey: ['local-models', props.localProfile, props.customBaseUrl.trim()],
     queryFn: () => fetchLocalModels(props.localProfile, props.customBaseUrl),
@@ -129,6 +135,28 @@ export function TopBar(props: TopBarProps) {
             />
             {badgeText}
           </span>
+
+          {(mcpServersQuery.data ?? []).map((srv) => {
+            const pillClass = srv.blockedByLocalMode
+              ? 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-muted)] line-through'
+              : srv.connected
+                ? 'border-[var(--badge-violet-border)] bg-[var(--badge-violet-bg)] text-[var(--badge-violet-text)]'
+                : 'border-[var(--badge-rose-border)] bg-[var(--badge-rose-bg)] text-[var(--badge-rose-text)]';
+            const statusText = srv.blockedByLocalMode
+              ? `${srv.id} (blocked)`
+              : srv.connected
+                ? `${srv.id} (${srv.toolCount})`
+                : `${srv.id} (err)`;
+            return (
+              <span
+                key={srv.id}
+                title={srv.error ?? `${srv.transport} • ${srv.locality} • ${srv.toolCount} tools`}
+                className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[11px] ${pillClass}`}
+              >
+                MCP: {statusText}
+              </span>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 text-xs">

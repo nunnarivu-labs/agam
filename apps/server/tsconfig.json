@@ -8,7 +8,8 @@
   },
   "references": [
     { "path": "../../packages/shared" },
-    { "path": "../../packages/runtime" }
+    { "path": "../../packages/runtime" },
+    { "path": "../../packages/mcp" }
   ],
   "include": ["src/**/*.ts"]
 }

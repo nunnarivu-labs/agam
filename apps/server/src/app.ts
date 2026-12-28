@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
+import type { McpHostManager } from '@agam/mcp';
 import {
   AgentRunner,
   createInitialRunState,
@@ -13,8 +14,11 @@ import {
 } from '@agam/runtime';
 import {
   AgamConfigSchema,
+  McpConfigSchema,
+  PrivacyModeSchema,
   StartRunRequestSchema,
   type AgamConfig,
+  type McpConfig,
   type PrivacyMode,
 } from '@agam/shared';
 import { Hono } from 'hono';
@@ -28,21 +32,31 @@ interface InMemorySession {
 export interface CreateAppOptions {
   config?: AgamConfig;
   tools?: ToolExecutor;
+  mcpHost?: McpHostManager;
   baseFetch?: typeof fetch;
   env?: Record<string, string | undefined>;
   staticWebDir?: string;
 }
 
+export function findRepoRoot(): string {
+  const candidates = [process.cwd(), resolve(import.meta.dirname, '../../..')];
+  return candidates.find((dir) => existsSync(resolve(dir, 'agam.config.json'))) ?? process.cwd();
+}
+
 export function loadDefaultConfig(): AgamConfig {
-  const candidates = [
-    resolve(process.cwd(), 'agam.config.json'),
-    resolve(import.meta.dirname, '../../../agam.config.json'),
-  ];
-  const configPath = candidates.find((p) => existsSync(p));
-  if (!configPath) {
+  const configPath = resolve(findRepoRoot(), 'agam.config.json');
+  if (!existsSync(configPath)) {
     throw new Error('Could not locate agam.config.json in workspace root.');
   }
   return AgamConfigSchema.parse(JSON.parse(readFileSync(configPath, 'utf-8')));
+}
+
+export function loadDefaultMcpConfig(): McpConfig {
+  const configPath = resolve(findRepoRoot(), 'mcp.config.json');
+  if (!existsSync(configPath)) {
+    return { servers: [] };
+  }
+  return McpConfigSchema.parse(JSON.parse(readFileSync(configPath, 'utf-8')));
 }
 
 function createDefaultDemoTools(): ToolExecutor {
@@ -66,12 +80,21 @@ function createDefaultDemoTools(): ToolExecutor {
 export function createApp(options: CreateAppOptions = {}) {
   const config = options.config ?? loadDefaultConfig();
   const env = options.env ?? process.env;
-  const tools = options.tools ?? createDefaultDemoTools();
+  const tools = options.tools ?? options.mcpHost ?? createDefaultDemoTools();
   const sessions = new Map<string, InMemorySession>();
 
   const app = new Hono();
 
   app.get('/api/health', (c) => c.json({ ok: true }));
+
+  app.get('/api/mcp/servers', (c) => {
+    const rawMode = c.req.query('privacyMode');
+    const parsedMode = PrivacyModeSchema.safeParse(rawMode);
+    const mode: PrivacyMode = parsedMode.success ? parsedMode.data : config.defaultPrivacyMode;
+    return c.json({
+      servers: options.mcpHost ? options.mcpHost.getStatuses(mode) : [],
+    });
+  });
 
   /**
    * Returns public model profile metadata for the Web UI — never exposes raw API keys.

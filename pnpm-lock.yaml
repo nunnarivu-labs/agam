@@ -29,6 +29,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@agam/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@agam/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
