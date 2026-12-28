@@ -68,7 +68,7 @@ export function ChatPane({
           onUploadFiles(e.dataTransfer.files);
         }
       }}
-      className={`flex min-h-0 flex-1 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-page)] ${
+      className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-r border-[var(--border-subtle)] bg-[var(--bg-page)] ${
         isDragging ? 'ring-2 ring-inset ring-[var(--focus-ring)]' : ''
       }`}
     >
@@ -140,42 +140,48 @@ export function ChatPane({
             </p>
           </div>
         ) : (
-          messages.map((msg) => (
-            <article
-              key={msg.id}
-              className={`rounded-lg border px-4 py-3 text-sm ${
-                msg.role === 'user'
-                  ? 'ml-8 border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
-                  : 'mr-4 border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)]'
-              }`}
-            >
-              <div className="mb-1 flex items-center justify-between text-xs text-[var(--text-muted)]">
-                <span className="font-medium text-[var(--text-secondary)]">
-                  {msg.role === 'user' ? 'You' : 'Agam'}
-                </span>
-                {msg.model && (
-                  <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                    {msg.route} • {msg.model}
+          messages.map((msg, idx) => {
+            const isLatest = idx === messages.length - 1;
+            if (msg.role === 'assistant' && !msg.content.trim() && !(isStreaming && isLatest)) {
+              return null;
+            }
+            return (
+              <article
+                key={msg.id}
+                className={`min-w-0 rounded-lg border px-4 py-3 text-sm ${
+                  msg.role === 'user'
+                    ? 'ml-8 border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+                    : 'mr-4 border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)]'
+                }`}
+              >
+                <div className="mb-1 flex items-center justify-between text-xs text-[var(--text-muted)]">
+                  <span className="font-medium text-[var(--text-secondary)]">
+                    {msg.role === 'user' ? 'You' : 'Agam'}
                   </span>
-                )}
-              </div>
-              <div className="whitespace-pre-wrap leading-relaxed">
-                {msg.content || (isStreaming ? 'Thinking…' : '')}
-              </div>
-            </article>
-          ))
+                  {msg.model && (
+                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                      {msg.route} • {msg.model}
+                    </span>
+                  )}
+                </div>
+                <div className="break-words whitespace-pre-wrap leading-relaxed">
+                  {msg.content || (isStreaming ? 'Thinking…' : '')}
+                </div>
+              </article>
+            );
+          })
         )}
 
         {pendingApproval && (
           <section
             aria-label="Tool Approval Required"
-            className="rounded-lg border border-[var(--badge-amber-border)] bg-[var(--badge-amber-bg)] p-4 text-xs"
+            className="min-w-0 max-w-full overflow-hidden rounded-lg border border-[var(--badge-amber-border)] bg-[var(--badge-amber-bg)] p-4 text-xs"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <strong className="text-sm font-semibold text-[var(--badge-amber-text)]">
                 {pendingApproval.mrtr ? 'MCP Input / Confirmation Required' : 'Approval Required (Mutating Tool)'}
               </strong>
-              <span className="font-mono text-[11px] text-[var(--badge-amber-text)]">
+              <span className="truncate font-mono text-[11px] text-[var(--badge-amber-text)]">
                 {pendingApproval.server}__{pendingApproval.name}
               </span>
             </div>
@@ -183,7 +189,7 @@ export function ChatPane({
               Execution is paused and saved in SQLite. Review the exact JSON arguments before
               continuing:
             </p>
-            <pre className="agam-scroll mt-2 max-h-48 overflow-auto rounded border border-[var(--border-subtle)] bg-[var(--bg-code)] p-2.5 font-mono text-[11px] text-[var(--text-primary)]">
+            <pre className="agam-scroll mt-2 max-h-56 w-full max-w-full overflow-auto whitespace-pre-wrap break-all rounded border border-[var(--border-subtle)] bg-[var(--bg-code)] p-2.5 font-mono text-[11px] text-[var(--text-primary)]">
               {JSON.stringify(
                 pendingApproval.mrtr
                   ? { args: pendingApproval.args, mrtr: pendingApproval.mrtr.inputRequests }

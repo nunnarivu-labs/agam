@@ -104,7 +104,7 @@ export function WaterfallPane({
   return (
     <aside
       aria-label="Live Execution Waterfall"
-      className="flex min-h-0 w-full flex-col bg-[var(--bg-page)] md:w-[44%]"
+      className="flex min-h-0 min-w-0 w-full shrink-0 flex-col overflow-hidden bg-[var(--bg-page)] md:w-[40%]"
     >
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">

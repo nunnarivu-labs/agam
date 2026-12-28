@@ -372,7 +372,7 @@ export function WorkbenchView({ routeSessionId }: WorkbenchViewProps) {
         onNewSession={handleNewSession}
       />
 
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:flex-row">
         {showSessions && (
           <SessionsSidebar
             sessions={sessionsQuery.data ?? []}
