@@ -60,7 +60,10 @@ export function ChatPane({
         e.preventDefault();
         setIsDragging(true);
       }}
-      onDragLeave={() => setIsDragging(false)}
+      onDragLeave={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        setIsDragging(false);
+      }}
       onDrop={(e) => {
         e.preventDefault();
         setIsDragging(false);
@@ -68,212 +71,235 @@ export function ChatPane({
           onUploadFiles(e.dataTransfer.files);
         }
       }}
-      className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-r border-[var(--border-subtle)] bg-[var(--bg-page)] ${
+      className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-page)] ${
         isDragging ? 'ring-2 ring-inset ring-[var(--focus-ring)]' : ''
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-          Workbench Chat
-        </h2>
-        <div className="flex items-center gap-2 text-xs">
-          <label
-            htmlFor={fileInputId}
-            className="cursor-pointer rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] text-[var(--text-primary)] hover:opacity-85"
-          >
-            {isUploading ? 'Uploading…' : '+ Upload PDF / MD'}
-          </label>
-          <input
-            id={fileInputId}
-            type="file"
-            multiple
-            accept=".pdf,.md,.txt,.json,.csv"
-            className="sr-only"
-            onChange={(e) => {
-              if (e.target.files && e.target.files.length > 0) {
-                onUploadFiles(e.target.files);
-                e.target.value = '';
-              }
-            }}
-          />
-          <span className="text-[var(--text-muted)]">
-            {messages.length === 0 ? 'Ready' : `${messages.length} messages`}
-          </span>
-        </div>
-      </div>
-
-      {workspaceFiles.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-1.5 text-[11px]">
-          <span className="font-medium text-[var(--text-muted)]">Workspace:</span>
-          {workspaceFiles.map((f) => (
-            <span
-              key={f.name}
-              className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-1.5 pr-1 py-0.5 font-mono text-[var(--text-secondary)]"
-            >
-              <span>{f.name}</span>
-              <button
-                type="button"
-                disabled={isStreaming}
-                aria-label={`Remove ${f.name}`}
-                onClick={() => onDeleteFile(f.name)}
-                className="rounded px-1 text-[var(--text-muted)] hover:bg-[var(--badge-rose-bg)] hover:text-[var(--badge-rose-text)] disabled:opacity-40"
-              >
-                ×
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-
-      <div className="agam-scroll flex-1 space-y-4 overflow-y-auto px-4 py-4">
-        {messages.length === 0 ? (
-          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 text-sm text-[var(--text-secondary)]">
-            <p className="font-medium text-[var(--text-primary)]">Welcome to Agam</p>
-            <p className="mt-1.5 leading-relaxed">
-              Drop a local PDF or Markdown file anywhere in this pane (or click{' '}
-              <strong>+ Upload PDF / MD</strong>) and ask Agam to inspect, search, or summarize it
-              privately via MCP v2 tools.
-            </p>
-            <p className="mt-2 text-xs text-[var(--text-muted)]">
-              Mutating tools like <code className="font-mono">write_markdown_summary</code> pause
-              here and wait for your explicit approval before modifying disk.
-            </p>
-          </div>
-        ) : (
-          messages.map((msg, idx) => {
-            const isLatest = idx === messages.length - 1;
-            if (msg.role === 'assistant' && !msg.content.trim() && !(isStreaming && isLatest)) {
-              return null;
-            }
-            return (
-              <article
-                key={msg.id}
-                className={`min-w-0 rounded-lg border px-4 py-3 text-sm ${
-                  msg.role === 'user'
-                    ? 'ml-8 border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
-                    : 'mr-4 border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)]'
-                }`}
-              >
-                <div className="mb-1 flex items-center justify-between text-xs text-[var(--text-muted)]">
-                  <span className="font-medium text-[var(--text-secondary)]">
-                    {msg.role === 'user' ? 'You' : 'Agam'}
-                  </span>
-                  {msg.model && (
-                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                      {msg.route} • {msg.model}
-                    </span>
-                  )}
-                </div>
-                <div className="break-words whitespace-pre-wrap leading-relaxed">
-                  {msg.content || (isStreaming ? 'Thinking…' : '')}
-                </div>
-              </article>
-            );
-          })
-        )}
-
-        {pendingApproval && (
-          <section
-            aria-label="Tool Approval Required"
-            className="min-w-0 max-w-full overflow-hidden rounded-lg border border-[var(--badge-amber-border)] bg-[var(--badge-amber-bg)] p-4 text-xs"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong className="text-sm font-semibold text-[var(--badge-amber-text)]">
-                {pendingApproval.mrtr ? 'MCP Input / Confirmation Required' : 'Approval Required (Mutating Tool)'}
-              </strong>
-              <span className="truncate font-mono text-[11px] text-[var(--badge-amber-text)]">
-                {pendingApproval.server}__{pendingApproval.name}
-              </span>
+      <div className="agam-scroll flex-1 overflow-y-auto px-4 py-6">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+          {messages.length === 0 ? (
+            <div className="flex min-h-[45vh] flex-col items-center justify-center px-4 text-center">
+              <h2 className="text-lg font-medium tracking-tight text-[var(--text-primary)]">
+                What can I help with?
+              </h2>
+              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[var(--text-muted)]">
+                Ask about your local workspace or drop PDF / Markdown files anywhere to attach
+                them. Mutating tools pause here for your approval.
+              </p>
             </div>
-            <p className="mt-1 text-[var(--text-secondary)]">
-              Execution is paused and saved in SQLite. Review the exact JSON arguments before
-              continuing:
-            </p>
-            <pre className="agam-scroll mt-2 max-h-56 w-full max-w-full overflow-auto whitespace-pre-wrap break-all rounded border border-[var(--border-subtle)] bg-[var(--bg-code)] p-2.5 font-mono text-[11px] text-[var(--text-primary)]">
-              {JSON.stringify(
-                pendingApproval.mrtr
-                  ? { args: pendingApproval.args, mrtr: pendingApproval.mrtr.inputRequests }
-                  : pendingApproval.args,
-                null,
-                2,
-              )}
-            </pre>
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                disabled={isStreaming}
-                onClick={() => onApprove(true)}
-                className="min-h-8 rounded-md bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-              >
-                Approve &amp; Execute
-              </button>
-              <button
-                type="button"
-                disabled={isStreaming}
-                onClick={() => onApprove(false)}
-                className="min-h-8 rounded-md border border-[var(--badge-rose-border)] bg-[var(--badge-rose-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--badge-rose-text)] hover:opacity-85 disabled:opacity-50"
-              >
-                Reject
-              </button>
-            </div>
-          </section>
-        )}
-
-        {errorMessage && (
-          <div
-            role="alert"
-            className="rounded-lg border border-[var(--badge-rose-border)] bg-[var(--badge-rose-bg)] px-4 py-3 text-xs text-[var(--badge-rose-text)]"
-          >
-            <strong className="font-semibold">Runtime Error:</strong> {errorMessage}
-          </div>
-        )}
-        <div ref={bottomRef} />
-      </div>
-
-      <form
-        onSubmit={handleSubmit}
-        className="border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3"
-      >
-        <label htmlFor={promptId} className="sr-only">
-          Message Agam
-        </label>
-        <div className="flex items-end gap-2">
-          <textarea
-            id={promptId}
-            rows={2}
-            value={draft}
-            disabled={isStreaming || Boolean(pendingApproval)}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSubmit();
-              }
-            }}
-            placeholder={
-              pendingApproval
-                ? 'Approve or reject the pending tool call above to continue…'
-                : 'Ask Agam about your local documents… (Drop PDF/MD files anywhere)'
-            }
-            className="agam-scroll flex-1 resize-none rounded-md border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-60"
-          />
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={onAbort}
-              className="min-h-9 rounded-md border border-[var(--badge-rose-border)] bg-[var(--badge-rose-bg)] px-4 py-2 text-xs font-medium text-[var(--badge-rose-text)] hover:opacity-85"
-            >
-              Stop
-            </button>
           ) : (
-            <button
-              type="submit"
-              disabled={!draft.trim() || Boolean(pendingApproval)}
-              className="min-h-9 rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
-            >
-              Send
-            </button>
+            messages.map((msg, idx) => {
+              const isLatest = idx === messages.length - 1;
+              if (msg.role === 'assistant' && !msg.content.trim() && !(isStreaming && isLatest)) {
+                return null;
+              }
+
+              if (msg.role === 'user') {
+                return (
+                  <article
+                    key={msg.id}
+                    className="ml-auto max-w-[85%] min-w-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-2.5 text-sm text-[var(--text-primary)]"
+                  >
+                    <div className="break-words whitespace-pre-wrap leading-relaxed">
+                      {msg.content}
+                    </div>
+                  </article>
+                );
+              }
+
+              return (
+                <article key={msg.id} className="min-w-0 space-y-1.5 text-sm text-[var(--text-primary)]">
+                  <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                    <span className="font-medium text-[var(--text-secondary)]">Agam</span>
+                    {msg.model && (
+                      <span className="font-mono text-[11px]">
+                        {msg.route} · {msg.model}
+                      </span>
+                    )}
+                  </div>
+                  <div className="break-words whitespace-pre-wrap leading-relaxed">
+                    {msg.content || (isStreaming ? 'Thinking…' : '')}
+                  </div>
+                </article>
+              );
+            })
           )}
+
+          {pendingApproval && (
+            <section
+              aria-label="Tool Approval Required"
+              className="min-w-0 max-w-full overflow-hidden rounded-xl border border-[var(--badge-amber-border)] bg-[var(--badge-amber-bg)] p-4 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-sm font-semibold text-[var(--badge-amber-text)]">
+                  {pendingApproval.mrtr
+                    ? 'MCP Input / Confirmation Required'
+                    : 'Approval Required (Mutating Tool)'}
+                </strong>
+                <span className="truncate font-mono text-[11px] text-[var(--badge-amber-text)]">
+                  {pendingApproval.server}__{pendingApproval.name}
+                </span>
+              </div>
+              <p className="mt-1 text-[var(--text-secondary)]">
+                Execution is paused. Review the arguments before continuing:
+              </p>
+              <pre className="agam-scroll mt-2 max-h-56 w-full max-w-full overflow-auto whitespace-pre-wrap break-all rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-code)] p-2.5 font-mono text-[11px] text-[var(--text-primary)]">
+                {JSON.stringify(
+                  pendingApproval.mrtr
+                    ? { args: pendingApproval.args, mrtr: pendingApproval.mrtr.inputRequests }
+                    : pendingApproval.args,
+                  null,
+                  2,
+                )}
+              </pre>
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => onApprove(true)}
+                  className="min-h-8 cursor-pointer rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  Approve &amp; Execute
+                </button>
+                <button
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => onApprove(false)}
+                  className="min-h-8 cursor-pointer rounded-lg border border-[var(--badge-rose-border)] bg-[var(--badge-rose-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--badge-rose-text)] transition-opacity hover:opacity-85 disabled:opacity-50"
+                >
+                  Reject
+                </button>
+              </div>
+            </section>
+          )}
+
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-xl border border-[var(--badge-rose-border)] bg-[var(--badge-rose-bg)] px-4 py-3 text-xs text-[var(--badge-rose-text)]"
+            >
+              <strong className="font-semibold">Runtime Error:</strong> {errorMessage}
+            </div>
+          )}
+
+          <div ref={bottomRef} />
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} className="shrink-0 px-4 pt-2 pb-4">
+        <div className="mx-auto w-full max-w-3xl">
+          {workspaceFiles.length > 0 && (
+            <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+              {workspaceFiles.map((f) => (
+                <span
+                  key={f.name}
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] py-0.5 pr-1 pl-2 font-mono text-[var(--text-secondary)]"
+                >
+                  <span className="max-w-48 truncate">{f.name}</span>
+                  <button
+                    type="button"
+                    disabled={isStreaming}
+                    aria-label={`Remove ${f.name}`}
+                    onClick={() => onDeleteFile(f.name)}
+                    className="cursor-pointer rounded px-1 text-[var(--text-muted)] hover:bg-[var(--badge-rose-bg)] hover:text-[var(--badge-rose-text)] disabled:opacity-40"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
+          <label htmlFor={promptId} className="sr-only">
+            Message Agam
+          </label>
+          <div className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-input)] transition-colors focus-within:border-[var(--focus-ring)] focus-within:ring-1 focus-within:ring-[var(--focus-ring)]">
+            <textarea
+              id={promptId}
+              rows={2}
+              value={draft}
+              disabled={isStreaming || Boolean(pendingApproval)}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                    return;
+                  }
+                  handleSubmit();
+                }
+              }}
+              placeholder={
+                pendingApproval
+                  ? 'Approve or reject the pending tool call above to continue…'
+                  : 'Message Agam…'
+              }
+              className="agam-scroll agam-composer-textarea block w-full resize-none bg-transparent px-3.5 pt-3 pb-1.5 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-60"
+            />
+            <div className="flex items-center justify-between gap-2 px-2.5 pt-1 pb-2">
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor={fileInputId}
+                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="h-3.5 w-3.5">
+                    <path
+                      d="M11.5 6.5 6.8 11.2a2.25 2.25 0 0 1-3.18-3.18l5.3-5.3a1.5 1.5 0 0 1 2.12 2.12l-5.3 5.3a.75.75 0 1 1-1.06-1.06l4.6-4.6"
+                      stroke="currentColor"
+                      strokeWidth="1.35"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span>{isUploading ? 'Uploading…' : 'Attach'}</span>
+                </label>
+                <input
+                  id={fileInputId}
+                  type="file"
+                  multiple
+                  accept=".pdf,.md,.txt,.json,.csv"
+                  className="sr-only"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                      onUploadFiles(e.target.files);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+                <span className="hidden select-none text-[11px] text-[var(--text-muted)] sm:inline">
+                  Enter to send · Shift+Enter for new line
+                </span>
+              </div>
+
+              {isStreaming ? (
+                <button
+                  type="button"
+                  onClick={onAbort}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--badge-rose-border)] bg-[var(--badge-rose-bg)] px-3 text-xs font-medium text-[var(--badge-rose-text)] transition-opacity hover:opacity-85"
+                >
+                  <span aria-hidden="true" className="h-2 w-2 rounded-[2px] bg-current" />
+                  Stop
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!draft.trim() || Boolean(pendingApproval)}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:border disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-muted)]"
+                >
+                  <span>Send</span>
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="h-3.5 w-3.5">
+                    <path
+                      d="M8 12.5V3.5M8 3.5L4 7.5M8 3.5L12 7.5"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </form>
     </main>

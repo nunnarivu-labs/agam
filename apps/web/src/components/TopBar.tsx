@@ -1,378 +1,172 @@
 import type { PrivacyMode } from '@agam/shared';
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
-import { fetchLocalModels, fetchMcpServers, type PublicAgamConfig } from '../api/client.js';
-
-export type ThemePreference = 'system' | 'light' | 'dark';
-
-function readStoredTheme(): ThemePreference {
-  try {
-    const val = localStorage.getItem('color-scheme');
-    if (val === 'light' || val === 'dark') return val;
-  } catch {
-    // ignore blocked storage
-  }
-  return 'system';
-}
-
-function applyThemePreference(pref: ThemePreference): void {
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-  if (meta) {
-    meta.content = pref === 'system' ? 'light dark' : pref;
-  }
-  try {
-    if (pref === 'system') localStorage.removeItem('color-scheme');
-    else localStorage.setItem('color-scheme', pref);
-  } catch {
-    // ignore blocked storage
-  }
-}
 
 interface TopBarProps {
-  config: PublicAgamConfig;
   privacyMode: PrivacyMode;
-  sessionLockedToLocal: boolean;
+  activeModelLabel: string;
   externalBytesSent: number;
-  localProfile: string;
-  cloudProfile: string;
-  customBaseUrl: string;
-  customModel: string;
-  maxSteps: number;
-  maxCostUsd: number;
   showSessions: boolean;
+  showInspector: boolean;
+  traceCount: number;
   isStreaming: boolean;
   onToggleSessions: () => void;
-  onPrivacyModeChange: (mode: PrivacyMode) => void;
-  onLocalProfileChange: (id: string) => void;
-  onCloudProfileChange: (id: string) => void;
-  onCustomBaseUrlChange: (url: string) => void;
-  onCustomModelChange: (model: string) => void;
-  onMaxStepsChange: (steps: number) => void;
-  onMaxCostUsdChange: (cost: number) => void;
+  onToggleInspector: () => void;
+  onOpenSettings: () => void;
   onNewSession: () => void;
 }
 
-export function TopBar(props: TopBarProps) {
-  const [showOverride, setShowOverride] = useState(false);
-  const [theme, setTheme] = useState<ThemePreference>(readStoredTheme);
-  const [systemDark, setSystemDark] = useState(() =>
-    typeof window !== 'undefined'
-      ? window.matchMedia('(prefers-color-scheme: dark)').matches
-      : true,
-  );
+export function TopBar({
+  privacyMode,
+  activeModelLabel,
+  externalBytesSent,
+  showSessions,
+  showInspector,
+  traceCount,
+  isStreaming,
+  onToggleSessions,
+  onToggleInspector,
+  onOpenSettings,
+  onNewSession,
+}: TopBarProps) {
+  const modeLabel =
+    privacyMode === 'local' ? 'Local' : privacyMode === 'hybrid' ? 'Hybrid' : 'Cloud';
 
-  const privacyId = useId();
-  const localProfileId = useId();
-  const cloudProfileId = useId();
-  const themeId = useId();
-  const urlOverrideId = useId();
-  const discoveredModelId = useId();
-  const modelOverrideId = useId();
-  const maxStepsId = useId();
-  const maxCostId = useId();
-
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onMqChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener('change', onMqChange);
-
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === 'color-scheme') {
-        const next = readStoredTheme();
-        setTheme(next);
-        const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-        if (meta) meta.content = next === 'system' ? 'light dark' : next;
-      }
-    };
-    window.addEventListener('storage', onStorage);
-
-    return () => {
-      mq.removeEventListener('change', onMqChange);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, []);
-
-  const handleThemeChange = (next: ThemePreference) => {
-    setTheme(next);
-    applyThemePreference(next);
-  };
-
-  const mcpServersQuery = useQuery({
-    queryKey: ['mcp-servers', props.privacyMode],
-    queryFn: () => fetchMcpServers(props.privacyMode),
-    refetchInterval: 15_000,
-  });
-
-  const localModelsQuery = useQuery({
-    queryKey: ['local-models', props.localProfile, props.customBaseUrl.trim()],
-    queryFn: () => fetchLocalModels(props.localProfile, props.customBaseUrl),
-    enabled: showOverride && Boolean(props.localProfile),
-    staleTime: 10_000,
-  });
-
-  const activeLocal = props.config.localProfiles[props.localProfile];
-  const cloudList = Object.values(props.config.cloudProfiles);
-
-  const badgeText =
-    props.privacyMode === 'local'
-      ? `Local Mode • ${props.externalBytesSent} bytes sent externally`
-      : props.privacyMode === 'hybrid'
-        ? `Hybrid Mode • ${props.externalBytesSent} B external`
-        : `Cloud Mode • ${props.externalBytesSent} B external`;
-
-  const badgeVars =
-    props.privacyMode === 'local'
-      ? 'border-[var(--badge-emerald-border)] bg-[var(--badge-emerald-bg)] text-[var(--badge-emerald-text)]'
-      : props.privacyMode === 'hybrid'
-        ? 'border-[var(--badge-amber-border)] bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)]'
-        : 'border-[var(--badge-sky-border)] bg-[var(--badge-sky-bg)] text-[var(--badge-sky-text)]';
+  const dotClass =
+    privacyMode === 'local'
+      ? 'bg-[var(--badge-emerald-text)]'
+      : privacyMode === 'hybrid'
+        ? 'bg-[var(--badge-amber-text)]'
+        : 'bg-[var(--badge-sky-text)]';
 
   return (
-    <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-header)] px-4 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+    <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] px-3">
+      {/* Left: Sidebar toggle, brand, quiet model/privacy status */}
+      <div className="flex min-w-0 items-center gap-1.5">
+        <button
+          type="button"
+          aria-expanded={showSessions}
+          aria-label={showSessions ? 'Hide sessions' : 'Show sessions'}
+          title={showSessions ? 'Hide sessions' : 'Show sessions'}
+          onClick={onToggleSessions}
+          className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+            showSessions
+              ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" className="h-4 w-4">
+            <rect
+              x="2.25"
+              y="3"
+              width="13.5"
+              height="12"
+              rx="2"
+              stroke="currentColor"
+              strokeWidth="1.4"
+            />
+            <path d="M6.75 3v12" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
+        </button>
+
+        {!showSessions && (
           <button
             type="button"
-            aria-expanded={props.showSessions}
-            onClick={props.onToggleSessions}
-            className="min-h-7 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-1 text-xs text-[var(--text-primary)] hover:opacity-85"
+            disabled={isStreaming}
+            aria-label="New chat"
+            title="New chat"
+            onClick={onNewSession}
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Sessions
+            <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" className="h-4 w-4">
+              <path
+                d="M9 4v10M4 9h10"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
           </button>
+        )}
 
-          <h1 className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
-            Agam
-          </h1>
+        <h1 className="ml-1 text-sm font-semibold tracking-tight text-[var(--text-primary)]">
+          Agam
+        </h1>
 
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${badgeVars}`}
-          >
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
-            {badgeText}
-          </span>
-
-          {(mcpServersQuery.data ?? []).map((srv) => {
-            const pillClass = srv.blockedByLocalMode
-              ? 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-muted)] line-through'
-              : srv.connected
-                ? 'border-[var(--badge-violet-border)] bg-[var(--badge-violet-bg)] text-[var(--badge-violet-text)]'
-                : 'border-[var(--badge-rose-border)] bg-[var(--badge-rose-bg)] text-[var(--badge-rose-text)]';
-            const statusText = srv.blockedByLocalMode
-              ? `${srv.id} (blocked)`
-              : srv.connected
-                ? `${srv.id} (${srv.toolCount})`
-                : `${srv.id} (err)`;
-            return (
-              <span
-                key={srv.id}
-                title={srv.error ?? `${srv.transport} • ${srv.locality} • ${srv.toolCount} tools`}
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[11px] ${pillClass}`}
-              >
-                MCP: {statusText}
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          title={`${modeLabel} mode • ${externalBytesSent} B sent externally • Click to configure`}
+          className="ml-1 inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1 text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+        >
+          <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} />
+          <span className="shrink-0 font-medium text-[var(--text-primary)]">{modeLabel}</span>
+          {activeModelLabel && (
+            <>
+              <span aria-hidden="true" className="hidden text-[var(--text-muted)] sm:inline">
+                ·
               </span>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5">
-            <label htmlFor={privacyId} className="text-[var(--text-secondary)]">
-              Privacy
-            </label>
-            <select
-              id={privacyId}
-              value={props.privacyMode}
-              disabled={props.isStreaming}
-              onChange={(e) => props.onPrivacyModeChange(e.target.value as PrivacyMode)}
-              className="min-h-7 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 text-[var(--text-primary)] disabled:opacity-50"
-            >
-              <option value="local">Local Only</option>
-              <option value="hybrid" disabled={props.sessionLockedToLocal}>
-                Hybrid (Local + Cloud)
-              </option>
-              <option value="cloud" disabled={props.sessionLockedToLocal}>
-                Cloud (BYOK)
-              </option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <label htmlFor={localProfileId} className="text-[var(--text-secondary)]">
-              Local
-            </label>
-            <select
-              id={localProfileId}
-              value={props.localProfile}
-              disabled={props.isStreaming}
-              onChange={(e) => props.onLocalProfileChange(e.target.value)}
-              className="min-h-7 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 text-[var(--text-primary)] disabled:opacity-50"
-            >
-              {Object.values(props.config.localProfiles).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label} — {p.model}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {props.privacyMode !== 'local' && cloudList.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              <label htmlFor={cloudProfileId} className="text-[var(--text-secondary)]">
-                Cloud
-              </label>
-              <select
-                id={cloudProfileId}
-                value={props.cloudProfile}
-                disabled={props.isStreaming}
-                onChange={(e) => props.onCloudProfileChange(e.target.value)}
-                className="min-h-7 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 text-[var(--text-primary)] disabled:opacity-50"
-              >
-                {cloudList.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label} {p.enabled && p.hasApiKey ? '' : '(unconfigured)'}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <span className="hidden max-w-44 truncate font-mono text-[11px] sm:inline">
+                {activeModelLabel}
+              </span>
+            </>
           )}
-
-          <div className="flex items-center gap-1.5">
-            <label htmlFor={themeId} className="text-[var(--text-secondary)]">
-              Theme
-            </label>
-            <select
-              id={themeId}
-              value={theme}
-              onChange={(e) => handleThemeChange(e.target.value as ThemePreference)}
-              className="min-h-7 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 text-[var(--text-primary)]"
-            >
-              <option value="system">System ({systemDark ? 'Dark' : 'Light'})</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </div>
-
-          <button
-            type="button"
-            aria-expanded={showOverride}
-            onClick={() => setShowOverride((prev) => !prev)}
-            className="min-h-7 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[var(--text-primary)] hover:opacity-85"
-          >
-            {showOverride ? 'Hide Settings' : 'Settings'}
-          </button>
-
-          <button
-            type="button"
-            disabled={props.isStreaming}
-            onClick={props.onNewSession}
-            className="min-h-7 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[var(--text-primary)] hover:opacity-85 disabled:opacity-50"
-          >
-            New Session
-          </button>
-        </div>
+        </button>
       </div>
 
-      {showOverride && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] pt-2.5 text-xs">
-          <div className="flex items-center gap-1.5">
-            <label htmlFor={urlOverrideId} className="text-[var(--text-secondary)]">
-              Local URL
-            </label>
-            <input
-              id={urlOverrideId}
-              type="url"
-              value={props.customBaseUrl}
-              onChange={(e) => props.onCustomBaseUrlChange(e.target.value)}
-              placeholder={activeLocal?.baseUrl ?? 'http://localhost:1235/v1'}
-              className="min-h-7 w-56 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+      {/* Right: Optional inspector toggle + settings modal trigger */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          aria-expanded={showInspector}
+          aria-label={showInspector ? 'Hide inspector' : 'Show inspector'}
+          title="Waterfall & JSON Payload Inspector"
+          onClick={onToggleInspector}
+          className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+            showInspector
+              ? 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+              : 'border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" className="h-4 w-4">
+            <rect
+              x="2.25"
+              y="3"
+              width="13.5"
+              height="12"
+              rx="2"
+              stroke="currentColor"
+              strokeWidth="1.4"
             />
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <label htmlFor={discoveredModelId} className="text-[var(--text-secondary)]">
-              Local Models
-            </label>
-            <select
-              id={discoveredModelId}
-              value={props.customModel}
-              onChange={(e) => props.onCustomModelChange(e.target.value)}
-              disabled={localModelsQuery.isFetching || (localModelsQuery.data?.models.length ?? 0) === 0}
-              className="min-h-7 max-w-56 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)] disabled:opacity-50"
-            >
-              <option value="">
-                {localModelsQuery.isFetching
-                  ? 'Scanning /v1/models…'
-                  : (localModelsQuery.data?.models.length ?? 0) > 0
-                    ? `Profile default (${activeLocal?.model ?? ''})`
-                    : 'No models found'}
-              </option>
-              {(localModelsQuery.data?.models ?? []).map((modelId) => (
-                <option key={modelId} value={modelId}>
-                  {modelId}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => localModelsQuery.refetch()}
-              disabled={localModelsQuery.isFetching}
-              className="min-h-7 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-1 text-[var(--text-primary)] hover:opacity-85 disabled:opacity-50"
-            >
-              {localModelsQuery.isFetching ? '…' : 'Refresh'}
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <label htmlFor={modelOverrideId} className="text-[var(--text-secondary)]">
-              Model ID
-            </label>
-            <input
-              id={modelOverrideId}
-              type="text"
-              value={props.customModel}
-              onChange={(e) => props.onCustomModelChange(e.target.value)}
-              placeholder={activeLocal?.model ?? 'qwen/qwen4-35b-a3b'}
-              className="min-h-7 w-48 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            <path d="M11.25 3v12" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
+          <span className="hidden sm:inline">Inspector</span>
+          {isStreaming ? (
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-[var(--badge-emerald-text)]"
             />
-          </div>
+          ) : traceCount > 0 ? (
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">{traceCount}</span>
+          ) : null}
+        </button>
 
-          <div className="flex items-center gap-1.5">
-            <label htmlFor={maxStepsId} className="text-[var(--text-secondary)]">
-              Max Steps
-            </label>
-            <input
-              id={maxStepsId}
-              type="number"
-              min={1}
-              max={50}
-              value={props.maxSteps}
-              onChange={(e) => props.onMaxStepsChange(Math.max(1, Number(e.target.value) || 1))}
-              className="min-h-7 w-16 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)]"
+        <button
+          type="button"
+          aria-label="Settings"
+          title="Settings"
+          onClick={onOpenSettings}
+          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+        >
+          <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" className="h-4 w-4">
+            <path
+              d="M7.35 2.4h3.3l.45 1.85a5.2 5.2 0 0 1 1.32.76l1.82-.56 1.65 2.86-1.37 1.3c.06.26.08.53.08.8s-.02.54-.08.8l1.37 1.3-1.65 2.86-1.82-.56c-.4.31-.85.57-1.32.76l-.45 1.85h-3.3l-.45-1.85a5.2 5.2 0 0 1-1.32-.76l-1.82.56-1.65-2.86 1.37-1.3a4.6 4.6 0 0 1 0-1.6l-1.37-1.3 1.65-2.86 1.82.56c.4-.31.85-.57 1.32-.76l.45-1.85Z"
+              stroke="currentColor"
+              strokeWidth="1.35"
+              strokeLinejoin="round"
             />
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <label htmlFor={maxCostId} className="text-[var(--text-secondary)]">
-              Max Cost ($)
-            </label>
-            <input
-              id={maxCostId}
-              type="number"
-              min={0}
-              step={0.1}
-              value={props.maxCostUsd}
-              onChange={(e) => props.onMaxCostUsdChange(Math.max(0, Number(e.target.value) || 0))}
-              className="min-h-7 w-20 rounded border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 font-mono text-[var(--text-primary)]"
-            />
-          </div>
-
-          {localModelsQuery.data?.error && (
-            <span className="text-[var(--badge-rose-text)]">
-              {localModelsQuery.data.error}
-            </span>
-          )}
-        </div>
-      )}
+            <circle cx="9" cy="9.4" r="2.1" stroke="currentColor" strokeWidth="1.35" />
+          </svg>
+        </button>
+      </div>
     </header>
   );
 }

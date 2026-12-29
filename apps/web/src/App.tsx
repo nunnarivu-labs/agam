@@ -16,6 +16,7 @@ import {
 } from './api/client.js';
 import { ChatPane, type UiMessage } from './components/ChatPane.js';
 import { SessionsSidebar } from './components/SessionsSidebar.js';
+import { SettingsModal } from './components/SettingsModal.js';
 import { TopBar } from './components/TopBar.js';
 import { WaterfallPane, type TraceEntry } from './components/WaterfallPane.js';
 
@@ -59,6 +60,8 @@ export function WorkbenchView({ routeSessionId }: WorkbenchViewProps) {
     queryFn: () => fetchWorkspaceFiles(sessionId),
   });
   const [showSessions, setShowSessions] = useState(true);
+  const [showInspector, setShowInspector] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [privacyMode, setPrivacyMode] = useState<PrivacyMode>('local');
   const [sessionLockedToLocal, setSessionLockedToLocal] = useState(false);
   const [localProfile, setLocalProfile] = useState('');
@@ -346,29 +349,29 @@ export function WorkbenchView({ routeSessionId }: WorkbenchViewProps) {
     );
   }
 
+  const activeModelLabel =
+    privacyMode === 'cloud'
+      ? config.cloudProfiles[cloudProfile]?.model ||
+        config.cloudProfiles[cloudProfile]?.label ||
+        ''
+      : customModel.trim() ||
+        config.localProfiles[localProfile]?.model ||
+        config.localProfiles[localProfile]?.label ||
+        '';
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[var(--bg-page)] text-[var(--text-primary)]">
       <TopBar
-        config={config}
         privacyMode={privacyMode}
-        sessionLockedToLocal={sessionLockedToLocal}
+        activeModelLabel={activeModelLabel}
         externalBytesSent={externalBytesSent}
-        localProfile={localProfile}
-        cloudProfile={cloudProfile}
-        customBaseUrl={customBaseUrl}
-        customModel={customModel}
-        maxSteps={maxSteps}
-        maxCostUsd={maxCostUsd}
         showSessions={showSessions}
+        showInspector={showInspector}
+        traceCount={traces.length}
         isStreaming={isStreaming}
         onToggleSessions={() => setShowSessions((v) => !v)}
-        onPrivacyModeChange={setPrivacyMode}
-        onLocalProfileChange={setLocalProfile}
-        onCloudProfileChange={setCloudProfile}
-        onCustomBaseUrlChange={setCustomBaseUrl}
-        onCustomModelChange={setCustomModel}
-        onMaxStepsChange={setMaxSteps}
-        onMaxCostUsdChange={setMaxCostUsd}
+        onToggleInspector={() => setShowInspector((v) => !v)}
+        onOpenSettings={() => setSettingsOpen(true)}
         onNewSession={handleNewSession}
       />
 
@@ -377,6 +380,7 @@ export function WorkbenchView({ routeSessionId }: WorkbenchViewProps) {
           <SessionsSidebar
             sessions={sessionsQuery.data ?? []}
             activeSessionId={sessionId}
+            isStreaming={isStreaming}
             onSelectSession={handleSelectSession}
             onDeleteSession={handleDeleteSession}
             onNewSession={handleNewSession}
@@ -395,13 +399,39 @@ export function WorkbenchView({ routeSessionId }: WorkbenchViewProps) {
           onDeleteFile={handleDeleteFile}
           onApprove={handleApprove}
         />
-        <WaterfallPane
-          entries={traces}
-          totalTokens={totalTokens}
-          externalBytesSent={externalBytesSent}
-          isStreaming={isStreaming}
-        />
+        {showInspector && (
+          <WaterfallPane
+            entries={traces}
+            totalTokens={totalTokens}
+            externalBytesSent={externalBytesSent}
+            isStreaming={isStreaming}
+            onClose={() => setShowInspector(false)}
+          />
+        )}
       </div>
+
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        config={config}
+        privacyMode={privacyMode}
+        sessionLockedToLocal={sessionLockedToLocal}
+        externalBytesSent={externalBytesSent}
+        localProfile={localProfile}
+        cloudProfile={cloudProfile}
+        customBaseUrl={customBaseUrl}
+        customModel={customModel}
+        maxSteps={maxSteps}
+        maxCostUsd={maxCostUsd}
+        isStreaming={isStreaming}
+        onPrivacyModeChange={setPrivacyMode}
+        onLocalProfileChange={setLocalProfile}
+        onCloudProfileChange={setCloudProfile}
+        onCustomBaseUrlChange={setCustomBaseUrl}
+        onCustomModelChange={setCustomModel}
+        onMaxStepsChange={setMaxSteps}
+        onMaxCostUsdChange={setMaxCostUsd}
+      />
     </div>
   );
 }

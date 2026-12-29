@@ -13,6 +13,7 @@ interface WaterfallPaneProps {
   totalTokens: number;
   externalBytesSent: number;
   isStreaming: boolean;
+  onClose: () => void;
 }
 
 function summarizeEvent(event: RuntimeEvent): {
@@ -29,7 +30,7 @@ function summarizeEvent(event: RuntimeEvent): {
           event.route === 'local'
             ? 'bg-[var(--badge-emerald-bg)] text-[var(--badge-emerald-text)] border-[var(--badge-emerald-border)]'
             : 'bg-[var(--badge-sky-bg)] text-[var(--badge-sky-text)] border-[var(--badge-sky-border)]',
-        detail: `${event.route} • ${event.model}`,
+        detail: `${event.route} · ${event.model}`,
       };
     case 'tool_call':
       return {
@@ -44,7 +45,7 @@ function summarizeEvent(event: RuntimeEvent): {
         badgeClass: event.ok
           ? 'bg-[var(--badge-emerald-bg)] text-[var(--badge-emerald-text)] border-[var(--badge-emerald-border)]'
           : 'bg-[var(--badge-rose-bg)] text-[var(--badge-rose-text)] border-[var(--badge-rose-border)]',
-        detail: `${event.callId} • ${event.durationMs}ms`,
+        detail: `${event.callId} · ${event.durationMs}ms`,
         durationBarPct: Math.min(100, Math.max(4, Math.round((event.durationMs / 1000) * 100))),
       };
     case 'approval_required':
@@ -71,7 +72,7 @@ function summarizeEvent(event: RuntimeEvent): {
         badge: 'RUN END',
         badgeClass:
           'bg-[var(--bg-subtle)] text-[var(--text-primary)] border-[var(--border-strong)]',
-        detail: `${event.reason} • ${event.totalTokens} tok • ${event.externalBytesSent} B ext`,
+        detail: `${event.reason} · ${event.totalTokens} tok · ${event.externalBytesSent} B ext`,
       };
     case 'token_delta':
       return {
@@ -88,6 +89,7 @@ export function WaterfallPane({
   totalTokens,
   externalBytesSent,
   isStreaming,
+  onClose,
 }: WaterfallPaneProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -103,34 +105,57 @@ export function WaterfallPane({
 
   return (
     <aside
-      aria-label="Live Execution Waterfall"
-      className="flex min-h-0 min-w-0 w-full shrink-0 flex-col overflow-hidden bg-[var(--bg-page)] md:w-[40%]"
+      aria-label="Execution Waterfall and JSON Payload Inspector"
+      className="flex min-h-0 min-w-0 w-full shrink-0 flex-col overflow-hidden border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] md:w-[400px] md:border-t-0 md:border-l lg:w-[440px]"
     >
-      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-          Live Execution Waterfall
-        </h2>
-        <div className="flex items-center gap-3 font-mono text-[11px] text-[var(--text-secondary)]">
-          <span>{entries.length} spans</span>
-          <span>{totalTokens} tok</span>
-          <span
-            className={
-              externalBytesSent === 0
-                ? 'text-[var(--badge-emerald-text)]'
-                : 'text-[var(--badge-amber-text)]'
-            }
-          >
-            {externalBytesSent} B ext
-          </span>
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <h2 className="text-xs font-semibold text-[var(--text-primary)]">Waterfall</h2>
           {isStreaming && (
-            <span className="text-[var(--badge-emerald-text)]">● live</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--badge-emerald-text)]">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+              live
+            </span>
           )}
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--text-muted)]">
+            <span>{entries.length} spans</span>
+            <span>{totalTokens} tok</span>
+            <span
+              className={
+                externalBytesSent === 0
+                  ? 'text-[var(--badge-emerald-text)]'
+                  : 'text-[var(--badge-amber-text)]'
+              }
+            >
+              {externalBytesSent} B
+            </span>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Close inspector"
+            title="Close inspector"
+            onClick={onClose}
+            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+          >
+            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="h-3.5 w-3.5">
+              <path
+                d="M4 4l8 8M12 4l-8 8"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
         </div>
       </div>
 
       <div ref={scrollRef} className="agam-scroll flex-1 overflow-y-auto px-3 py-2">
         {entries.length === 0 ? (
-          <div className="mt-6 text-center text-xs text-[var(--text-muted)]">
+          <div className="mt-8 text-center text-xs text-[var(--text-muted)]">
             Execution spans will stream here in real time.
           </div>
         ) : (
@@ -161,10 +186,10 @@ export function WaterfallPane({
                   <button
                     type="button"
                     onClick={() => setSelectedId(entry.id)}
-                    className={`flex w-full flex-col gap-1 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                    className={`flex w-full cursor-pointer flex-col gap-1 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
                       isSelected
                         ? 'border-[var(--focus-ring)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
                     }`}
                   >
                     <div className="flex w-full items-center justify-between gap-2">
@@ -196,18 +221,16 @@ export function WaterfallPane({
         )}
       </div>
 
-      <div className="h-52 border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3">
+      <div className="h-56 shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3">
         <div className="mb-1.5 flex items-center justify-between text-xs">
-          <span className="font-semibold text-[var(--text-secondary)]">
-            Raw JSON Payload Inspector
-          </span>
+          <span className="font-medium text-[var(--text-secondary)]">JSON Payload</span>
           {selected && (
             <span className="font-mono text-[11px] text-[var(--text-muted)]">
               {selected.event.type}
             </span>
           )}
         </div>
-        <pre className="agam-scroll h-[calc(100%-1.5rem)] overflow-auto rounded border border-[var(--border-subtle)] bg-[var(--bg-code)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-primary)]">
+        <pre className="agam-scroll h-[calc(100%-1.5rem)] overflow-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-code)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-primary)]">
           {selected
             ? JSON.stringify(selected.event, null, 2)
             : '// Click any span above to inspect its RuntimeEvent JSON payload'}
